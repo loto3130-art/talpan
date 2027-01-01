@@ -56,7 +56,7 @@ function save(){
  if(temp)localStorage.setItem('talpan1.run',JSON.stringify(temp));else localStorage.removeItem('talpan1.run')}
  catch{if(!storageError){storageError=true;toast('저장 공간을 사용할 수 없습니다')}}
 }
-function toast(txt){clearTimeout(toastTimer);$('toast').textContent=txt;$('toast').classList.add('show');toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2150)}
+function toast(txt,ms=2150){clearTimeout(toastTimer);$('toast').textContent=txt;$('toast').classList.add('show');toastTimer=setTimeout(()=>$('toast').classList.remove('show'),ms)}
 function signal(id,arg){
  if(id==='begin'||id==='screen'||id==='end'){save();screen()}
  if(id==='unlock')toast(arg+' 해금!')
@@ -145,7 +145,7 @@ if(gateEl){
  gateEl.addEventListener('click',ev=>{if(ev.target.closest&&ev.target.closest('#gateBgm'))return;gateEnter()})
  gateBgmBtn.addEventListener('click',gateBgmToggle)
 }else root.removeAttribute('inert')
-function start(){active=true;paused=false;close();game.start(selected,risk)}
+function start(){Tutorial.beginRun(1);active=true;paused=false;close();game.start(selected,risk)}
 function sign(good,txt){return '<div class="trait '+(good?'pro':'con')+'">'+ico(good?'plus':'minus')+'<span>'+txt+'</span></div>'}
 function traits(m){return sign(true,m.good)+sign(true,m.skill)+sign(false,m.bad)}
 function select(){
@@ -163,7 +163,7 @@ function select(){
  '<div class="traits">'+traits(m)+(opened?'':'<div class="condition">'+ico('lock')+m.unlock[0]+'</div>')+'</div></div>'+
  '<div class="ready"><div class="danger">'+round('riskDown','left','위험도 낮추기')+btn('riskInfo','<small>위험도</small><b>'+risk+' · '+R[risk].name+'</b>','risk')+round('riskUp','right','위험도 높이기')+'</div>'+
  btn('start',opened?'한판 시작 '+ico('next'):ico('lock')+' 미해금','primary big','',!opened)+'</div>'+
- (temp?btn('resumeSave',ico('roll')+' '+M[temp.id].name+' · '+temp.wave+'마당 이어하기','resume wood'):'')+'</div><small class="ver">TALPAN &nbsp; v1.0.7</small></section>'
+ (temp?btn('resumeSave',ico('roll')+' '+M[temp.id].name+' · '+temp.wave+'마당 이어하기','resume wood'):'')+'</div>'+Tutorial.selectChip()+'<small class="ver">TALPAN &nbsp; v1.0.8</small></section>'
 }
 function progressHTML(m){if(!m.unlock)return '기본 탈';let [t,k,n]=m.unlock;return t+' ('+Math.min(n,game.b[k]||0)+'/'+n+')'}
 function belt(shop=false){
@@ -194,7 +194,7 @@ function updateHUD(){
  $('pin').style.left=r.p.x/26+'%';$('pin').style.top=r.p.y/19.5+'%'
  let boss=r.en.find(e=>e.id>=20&&!e.dead)
  $('boss').hidden=!boss;if(boss){$('boss').firstChild.textContent=(boss.id>=26?'우두머리':'정예')+'  ·  '+E[boss.id].name;$('boss').querySelector('i').style.width=100*boss.hp/boss.max+'%'}
- set('prompt',r.wave===1&&r.clock<3.6?(matchMedia('(pointer:coarse)').matches?'화면을 끌어 이동':'WASD · 방향키로 이동')+'   /   자동 공격':r.clock<4?r.tipsy:r.over?'우두머리를 쓰러뜨리세요':'')
+ set('prompt',Tutorial.suppressPrompt()?'':r.wave===1&&r.clock<3.6?(matchMedia('(pointer:coarse)').matches?'화면을 끌어 이동':'WASD · 방향키로 이동')+'   /   자동 공격':r.clock<4?r.tipsy:r.over?'우두머리를 쓰러뜨리세요':'')
 }
 function cash(x){return '<span class="cash">'+coin+x+'</span>'}
 function tierName(t){return '<span class="grade tier'+t+'">'+tier[t]+'</span>'}
@@ -206,12 +206,12 @@ function close(){layer.hidden=true;layer.innerHTML=''}
 function screen(){
  let r=game.r,phase=active?r?.mode:'menu'
  root.className=phase;document.body.dataset.mode=phase;root.scrollTop=0;close();resetInput()
- if(phase==='fight'){hud();stage.draw(null)}
+ if(phase==='fight'){hud();stage.resetClones();stage.draw(null)}
  else if(phase==='shop')shop()
  else if(phase==='level'||phase==='chest')reward()
  else if(phase==='win'||phase==='loss')ending()
  else select()
- bgmSync()
+ bgmSync();Tutorial.screen(phase,active?game.r:null)
 }
 
 function weaponStats(w,t){
@@ -306,7 +306,7 @@ function guide(){
  ['장터를 활용하세요','자물쇠를 걸면 새로고침과 다음 장터에서도 상품이 남습니다. 같은 무기와 등급 두 개는 장착 칸을 눌러 합성하세요. 빈 칸이 없으면 구매할 때 자동 합성됩니다.'],
  ['이어하기','잠시 멈추려면 우측 위 버튼이나 Esc를 누르세요. 진행과 해금 기록은 현재 브라우저에 저장됩니다.'],
  ['배경음','선택·상점 화면과 전투 마당에 다른 국악풍 배경음이 흐릅니다. 선택 화면 위쪽 음표 버튼이나 잠시 멈춤 메뉴에서 끄고 켤 수 있습니다.']
- ].map(([h,p])=>'<h3>'+h+'</h3><p>'+p+'</p>').join('')+'</div>','long')
+ ].map(([h,p])=>'<h3>'+h+'</h3><p>'+p+'</p>').join('')+'</div><div class="guideTut"><b>처음이신가요?</b><p>1~3마당을 함께하며 이동·상점·계열 보너스를 몸으로 익혀요.</p>'+btn('tutReplay',ico('help')+'초보 길잡이 다시 보기','primary')+'</div>','long')
 }
 
 function resetInput(){stick=null;keys={};acc=0}
@@ -328,6 +328,7 @@ function go(cmd){
  case 'bgm':game.b.bgm=!game.b.bgm;save();bgmSync();if(paused)pause();else select();break
  case 'sound':case 'shake':case 'numbers':game.b[key]=!game.b[key];save();if(paused)pause();else select();break
  case 'guide':guide();break
+ case 'tutReplay':Tutorial.replay();if(!layer.hidden)close();select();toast('다음 판부터 초보 길잡이가 켜져요');break
  case 'book':book();break
  case 'record':record(i);break
  case 'cat':bookView=x;page=0;book();break
@@ -335,7 +336,7 @@ function go(cmd){
  case 'close':close();break
  case 'start':if(temp)windowBox('<h2>새 판을 벌일까요?</h2><p>현재 저장된 '+M[temp.id].name+' '+temp.wave+'마당 기록은 새 판으로 바뀝니다.</p><div class="actions">'+btn('close','취소','wood')+btn('new','새 판 시작','primary')+'</div>');else start();break
  case 'new':case 'retry':start();break
- case 'resumeSave':if(temp){active=true;paused=false;game.resume(temp);screen()}break
+ case 'resumeSave':if(temp){Tutorial.beginRun(temp.wave);active=true;paused=false;game.resume(temp);screen()}break
  case 'pause':case 'pauseBack':pause();break
  case 'continue':paused=false;close();previous=performance.now();break
  case 'leave':case 'home':home();break
@@ -346,9 +347,9 @@ function go(cmd){
  case 'accept':case 'trade':game.open(key==='accept');break
  case 'details':infoCard(r.offers[i]);break
  case 'arm':infoCard({...r.arms[i],type:'w'},i);break
- case 'buy':if(game.buy(i)){play('buy');shop();save()}else toast(game.canBuy(r.offers[i]));break
- case 'sell':case 'merge':if(game[key](i)){close();shop();save();play('buy')}break
- case 'lock':game.lock(i);shop();save();break
+ case 'buy':if(game.buy(i)){play('buy');shop();save();Tutorial.event('buy')}else toast(game.canBuy(r.offers[i]));break
+ case 'sell':case 'merge':if(game[key](i)){close();shop();save();play('buy');if(key==='merge')Tutorial.event('merge')}break
+ case 'lock':game.lock(i);shop();save();Tutorial.event('lock');break
  case 'reroll':if(game.roll()){shop();save()}else toast(r.offers.every(o=>o.lock)?'잠금을 먼저 풀어 주세요':'엽전이 부족합니다');break
  case 'go':game.next();break
  }
@@ -383,7 +384,7 @@ addEventListener('blur',()=>{if(fighting())idle()})
 addEventListener('resize',()=>{stage.resize();if(fighting())stage.draw(null)})
 function loop(t){
  let delta=Math.min(.12,Math.max(0,(t-previous)/1000));previous=t
- bgmTick(delta)
+ bgmTick(delta);Tutorial.frame(t)
  if(fighting()&&!paused){
   acc+=delta
   const k=(a,b)=>keys[a]||keys[b]?1:0
@@ -393,6 +394,6 @@ function loop(t){
  }
  requestAnimationFrame(loop)
 }
-screen()
+Tutorial.init({toast});screen()
 stage.images.then(()=>{document.documentElement.dataset.ready='yes';requestAnimationFrame(loop)})
 })()

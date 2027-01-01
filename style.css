@@ -314,3 +314,53 @@ h2{font-size:31px}h3{font-size:23px}small{font-size:13px}
  .gate.opening{opacity:0;transition:opacity .18s}
  .gate.opening .gate-scene,.gate.opening .gate-leaf.left,.gate.opening .gate-leaf.right,.gate.opening .gate-flash{animation:none}
 }
+
+/* v1.0.8 — 초보 길잡이(1~3마당 코치) · 상점 해금 토스트 겹침 정리 */
+#toast{top:calc(env(safe-area-inset-top,0px) + 118px)}
+.selection .tutChip{position:absolute;left:14px;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:2;display:inline-flex;align-items:center;gap:5px;min-height:30px;padding:4px 11px;border-radius:16px;font-size:12px;font-weight:800;letter-spacing:-.02em;color:#fff4d0;background:#4a2617db;border:1.5px solid #e6b565;box-shadow:0 2px 6px #3a1a0a55,inset 0 0 0 1px #8c4c2a;text-shadow:0 1px #2d1209;white-space:nowrap}
+.selection .tutChip.on{color:#ffe9a6;background:#1c5a50e0;border-color:#ffd56d}
+button.tutChip{cursor:pointer;touch-action:manipulation}
+@media(hover:hover){button.tutChip:hover{filter:brightness(1.1)}}
+
+#coach{position:fixed;z-index:7;left:50%;top:calc(max(12px,env(safe-area-inset-top,0px)) + 106px);transform:translateX(-50%);display:flex;align-items:center;gap:7px;max-width:calc(100vw - 16px);padding:3px 4px 3px 12px;border-radius:14px;background:linear-gradient(#4a2a17f7,#2f170cf8);border:2px solid #f4c16d;box-shadow:inset 0 0 0 1px #8b4a2a,0 4px 10px #2b13088c;color:#fff5d2;font-size:14px;line-height:1.3;letter-spacing:-.03em;white-space:nowrap;pointer-events:none;transition:opacity .16s;font-variant-numeric:tabular-nums}
+#coach[hidden]{display:none!important}
+#coach.mute{opacity:0;visibility:hidden}
+.coachSpark{color:#ffd66b;font-style:normal;font-size:12px;flex:none;line-height:1}
+.coachText{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.coachSkip{pointer-events:auto;flex:none;min-height:30px;padding:0 10px;border-radius:10px;font-size:12px;font-weight:800;color:#fff3cc;background:linear-gradient(#9b4f2b,#70331a);border:1.5px solid #3e1c10;box-shadow:inset 0 0 0 1px #eab365;text-shadow:0 1px #411502;white-space:nowrap;touch-action:manipulation}
+.coachSkip:focus-visible{outline:3px solid #ffd66b;outline-offset:2px}
+
+#tutHi{position:fixed;z-index:6;pointer-events:none;border:3px solid #ffd568;border-radius:16px;box-shadow:0 0 0 2px #8a3618cc,0 0 0 5px #ffd56866,0 0 18px #ffbc42cc;animation:tutPulse 1.05s ease-in-out infinite}
+#tutHi[hidden]{display:none!important}
+#tutHi.round{border-radius:50%}
+#tutHi.area{left:6px;top:6px;right:6px;bottom:6px;width:auto;height:auto;border-width:2.5px;border-style:dashed;border-radius:20px;box-shadow:inset 0 0 18px #ffd56833;animation:tutArea 1.7s ease-in-out infinite}
+#tutHi.mute{visibility:hidden;animation:none}
+@keyframes tutPulse{0%,100%{box-shadow:0 0 0 2px #8a3618cc,0 0 0 5px #ffd56855,0 0 10px #ffbc4270;transform:scale(1)}50%{box-shadow:0 0 0 2px #8a3618cc,0 0 0 9px #ffd56888,0 0 24px #ffd568;transform:scale(1.012)}}
+@keyframes tutArea{0%,100%{opacity:.38}50%{opacity:.86}}
+
+/* 상점 해금 토스트: 상단 헤더/장부 바 위 전용 여백에 컴팩트하게 배치 */
+body[data-mode=shop] #toast,body[data-mode=level] #toast,body[data-mode=chest] #toast{top:calc(env(safe-area-inset-top,0px) + 2px);padding:3px 13px;font-size:12.5px;line-height:1.32;border-radius:10px;border-width:2px;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
+body[data-mode=shop] .stall{padding-top:38px}
+body.tut-on[data-mode=shop] .stall{padding-top:52px;gap:16px}
+body[data-mode=shop] #coach,body[data-mode=level] #coach{top:calc(env(safe-area-inset-top,0px) + 3px)}
+body.tut-on[data-mode=level] .rewardBox{padding-top:50px}
+.guideTut{margin-top:18px;padding-top:14px;border-top:1px dashed #d3a267;text-align:center}
+.guideTut b{font:900 17px var(--serif);color:#0c6157}
+.guideTut p{font-size:14px;margin:5px 0 10px!important}
+.guideTut .primary{width:100%}
+
+@media(max-width:760px){
+ #toast{top:calc(env(safe-area-inset-top,0px) + 74px)}
+ #coach{top:calc(env(safe-area-inset-top,0px) + 76px);font-size:12px;gap:5px;max-width:calc(100vw - 10px);padding:2px 3px 2px 10px;border-radius:12px}
+ .coachSpark{font-size:10px}
+ .coachSkip{min-height:30px;padding:0 8px;font-size:11px;border-radius:9px}
+ #tutHi.area{left:4px;top:4px;right:4px;bottom:4px;border-radius:16px}
+ body[data-mode=shop] #toast,body[data-mode=level] #toast,body[data-mode=chest] #toast{font-size:12px;padding:3px 12px;line-height:1.3}
+ body[data-mode=shop] .stall{padding-top:calc(30px + var(--safe))}
+ body.tut-on[data-mode=shop] .stall{padding-top:calc(46px + var(--safe));gap:8px}
+ body.tut-on[data-mode=level] .rewardBox{padding-top:calc(44px + var(--safe))}
+ .selection .tutChip{left:10px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;min-height:27px;padding:3px 9px}
+}
+@media(prefers-reduced-motion:reduce){
+ #tutHi,#tutHi.area{animation:none}
+}

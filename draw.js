@@ -112,41 +112,105 @@ class Stage {
    c.fillStyle=elite?'#ffae11':'#ef4925';c.fillRect(x-w/2,y+s*.51+1,w*e.hp/e.max,4)
   }
  }
- actor(r){
+ resetClones(){this.clones=[];this.cloneHead=null;this.lastDraw=0}
+ cloneAim(r,p){
+  if(p.move&&Math.abs(r.mx||0)+Math.abs(r.my||0)>.1)return Math.atan2(r.my,r.mx)
+  let best=null,bd=1e9
+  for(let e of r.en){if(e.dead||e.born>0)continue;let dx=e.x-p.x,dy=e.y-p.y,d=dx*dx+dy*dy;if(d<bd){bd=d;best=e}}
+  if(best)return Math.atan2(best.y-p.y,best.x-p.x)
+  return p.dir<0?Math.PI:0
+ }
+ actor(r,dt=1/60){
   const c=this.ctx,p=r.p,t=r.clock,n=r.arms.length,x=p.x,y=p.y
   let bob=Math.abs(Math.sin(t*10))*7*p.move
-  this.disc(x,y+37,37,10,'#63341160')
+  // 본체 그림자 — 금빛·아이보리 피격 판정 링은 분신 아래 본체 바로 밑에 크게 그린다.
+  this.disc(x,y+38,41,12,'#5c2f1466')
   this.glow(x,y,104,'#fffabec0')
   if(p.move)for(let i=0;i<3;i++){
    let f=(t*2.4+i*.33)%1,h=9*(1-f)
    this.disc(x-r.mx*(24+f*48)+Math.sin(i*4)*10,y+32-r.my*50*f,h,h*.72,'#fff6daaf')
   }
   if(r.ward>0||r.id===10&&p.hp<=r.s.hp*.4)this.disc(x,y,59,59,'#fff4b72a',r.ward?'#31beba':'#f4462a',4)
-  if(n){
-   this.disc(x,y,86,86,null,'#fffbce8c',2.5)
-   for(let i=0;i<n;i++){
-    let a=t*1.37+i*6.283/n
-    this.arc(x,y,89,a-Math.min(1.2,5.6/n),Math.min(1.2,5.6/n),12,'#fff6a7')
-    this.arc(x,y,82,a-.81,.78,4,'#fffce6')
-    this.star(x+Math.cos(a-.46)*80,y+Math.sin(a-.46)*80,6+Math.sin(7*t+i)*2,t)
+  if(!this.clones)this.clones=[]
+  const step=Math.min(.05,Math.max(.0015,dt))
+  let want=this.cloneAim(r,p)
+  if(this.cloneHead==null)this.cloneHead=want
+  else{let dff=((want-this.cloneHead+Math.PI*3)%(Math.PI*2))-Math.PI;this.cloneHead+=dff*(1-Math.exp(-step*7.5))}
+  const head=this.cloneHead,back=head+Math.PI
+  const spread=n<=2?.7:n===3?.95:n>=5?1.85:Math.min(1.85,.9+.19*n)
+  const targets=[]
+  for(let i=0;i<n;i++){
+   let a=n===1?back+.82:back+(i/(n-1)-.5)*2*spread
+   let rr=n===1?38:n<=3?44+n*2:56
+   if(n>=4&&i%2===1)rr=45
+   targets.push({x:x+Math.cos(a)*rr,y:y+Math.sin(a)*rr,a,rr})
+  }
+  if(this.clones.length!==n){
+   const old=this.clones
+   this.clones=targets.map((tg,i)=>old[i]&&!old[i].init?old[i]:{x:tg.x,y:tg.y,vx:0,vy:0,init:true})
+  }
+  for(let i=0;i<n;i++){
+   const cl=this.clones[i],tg=targets[i]
+   if(cl.init){cl.x=tg.x;cl.y=tg.y;cl.vx=0;cl.vy=0;cl.init=false}
+   else{
+    cl.vx+=(tg.x-cl.x)*120*step;cl.vy+=(tg.y-cl.y)*120*step
+    const e=Math.exp(-16*step);cl.vx*=e;cl.vy*=e
+    cl.x+=cl.vx*step;cl.y+=cl.vy*step
    }
   }
-  c.save()
-  if(r.inv>0&&r.clock>1.2&&Math.floor(t*15)%2)c.globalAlpha=.53
-  this.face(r.id,x,y-6-bob,100,Math.sin(t*10)*p.move*.096,p.dir,100+Math.sin(t*4)*2);c.restore()
+  // 분신별 반동·그림자 선계산
   for(let i=0;i<n;i++){
-   let w=r.arms[i],z=t*1.37+i*6.283/n,h=Math.max(0,w.pulse/.23),melee=TP.weapons[w.id].melee
-   let u=x+Math.cos(z)*87+Math.cos(w.angle)*h*(melee?37:7),v=y+Math.sin(z)*87+Math.sin(w.angle)*h*(melee?37:7)
-   this.glow(u,v,37+h*11,['#fff8bfdd','#6affbce6','#63e5ffdf','#ffbe25ff'][w.t])
-   if(w.t>0)this.disc(u,v,26,26,null,['','#159976','#4179c6','#d97916'][w.t],2)
-   this.sprite('arms',w.id,u,v,54+h*9,melee&&h?w.angle+.78-h*.94:Math.sin(z)*.23+h*.3)
+   const w=r.arms[i],cl=this.clones[i],melee=TP.weapons[w.id].melee
+   const pr=Math.max(0,Math.min(1,(w.pulse||0)/.23)),ang=w.angle||0
+   const kick=pr>0?Math.sin(pr*Math.PI/2)*(melee?14:10):0
+   cl._vx=cl.x+Math.cos(ang)*kick;cl._vy=cl.y+Math.sin(ang)*kick;cl._pr=pr;cl._kick=kick;cl._ang=ang;cl._a=targets[i].a;cl._rr=targets[i].rr
+   this.disc(cl._vx,cl._vy+30,25,7,'#4b2a1640')
+  }
+  // 분신 — 본체 탈 스프라이트 복제(56% 불투명도) + 옥빛 반투명 테두리
+  for(let i=0;i<n;i++){
+   const cl=this.clones[i],cx=cl._vx,cy=cl._vy,ph=Math.sin(t*7+i*1.7)*1.5
+   c.save();c.globalAlpha=.5;this.disc(cx,cy-4,39,41,null,'#7de8d8',2);c.restore()
+   c.save();c.globalAlpha=.56
+   this.face(r.id,cx,cy-5+ph,74,Math.sin(t*7+i*1.3)*.06*p.move,p.dir,74+ph*.5)
+   c.restore()
+  }
+  // 본체 발밑 피격 판정 링 — 분신 위에 또렷하게 그려 어디가 진짜 몸인지 단번에 보이게 한다.
+  c.save();c.globalAlpha=.42+.22*Math.sin(t*5);this.disc(x,y+38,57,17,null,'#fffbe0',2.5);c.restore()
+  this.disc(x,y+38,52,15,null,'#4d210dc4',7)
+  this.disc(x,y+38,52,15,null,'#ffd05a',4.5)
+  this.disc(x,y+38,47,13,null,'#fffbe2',2.5)
+  // 본체 — 무적 시간에도 흐려지지 않는 100% 진한 불투명도
+  c.save()
+  this.face(r.id,x,y-6-bob,100,Math.sin(t*10)*p.move*.096,p.dir,100+Math.sin(t*4)*2);c.restore()
+  // 각 분신이 한 자루씩 든 무기 — 발동 순간 조준 방향으로 툭 튀어나갔다 돌아온다.
+  for(let i=0;i<n;i++){
+   const w=r.arms[i],cl=this.clones[i],melee=TP.weapons[w.id].melee
+   const pr=cl._pr,kick=cl._kick,ang=cl._ang,cx=cl._vx,cy=cl._vy
+   const oa=cl._a||ang,hold=18+kick*.18,u=cx+Math.cos(oa)*hold,v=cy+Math.sin(oa)*hold
+   if(pr>.02){
+    c.save();c.globalAlpha=.24*pr
+    this.sprite('arms',w.id,u-Math.cos(ang)*(kick*1.2+3),v-Math.sin(ang)*(kick*1.2+3),42,melee?ang+.78-pr*.94:ang*.3)
+    c.restore()
+   }
+   this.glow(u,v,29+pr*12,['#fff8bfdd','#6affbce6','#63e5ffdf','#ffbe25ff'][w.t])
+   if(w.t>0)this.disc(u,v,21,21,null,['','#159976','#4179c6','#d97916'][w.t],2)
+   this.sprite('arms',w.id,u,v,43+pr*5,melee?(pr?ang+.78-pr*.94:Math.sin(t*4+i)*.12):Math.sin(t*3+i)*.1+pr*.24)
+   if(pr>.05){
+    c.save();c.globalAlpha=Math.min(1,pr*1.25)
+    const sx=u+Math.cos(ang)*(melee?23:15),sy=v+Math.sin(ang)*(melee?23:15)
+    this.disc(sx,sy,4+pr*5,4+pr*5,'#fff6c9')
+    this.star(sx+Math.cos(ang+.9)*8,sy+Math.sin(ang+.9)*8,7+pr*5,t*2+i)
+    c.restore()
+   }
   }
  }
  draw(stick){
   let c=this.ctx,g=this.g,r=g.r,cam=g.cam,z=this.z,p=r.p,t=r.clock
   if(!this.tex.yard)return
+  let now=performance.now(),dt=this.lastDraw?Math.min(.05,Math.max(.0015,(now-this.lastDraw)/1000)):1/60
+  this.lastDraw=now
   let shake=g.b.shake&&r.shake>0?r.shake*18:0
-  let wt=performance.now()/1000
+  let wt=now/1000
   c.setTransform(this.d,0,0,this.d,0,0);c.fillStyle='#eaba77';c.fillRect(0,0,this.w,this.h)
   c.save();c.translate(this.w/2+shake*Math.sin(wt*94),this.h/2+shake*Math.sin(wt*74));c.scale(z,z);c.translate(-cam.x,-cam.y)
   c.drawImage(this.tex.yard.im,0,0,2600,1950)
@@ -169,7 +233,7 @@ class Stage {
    let id=q.id===31||q.id===30||q.id===34||q.id===33?32:q.id===35?38:q.id
    this.sprite('arms',id,q.x,q.y,q.mode==='vortex'?68:q.mode==='toss'?43:26,q.a+.8+([25,29].includes(id)||q.mode==='toss'?q.age*15:0))
   }
-  this.actor(r)
+  this.actor(r,dt)
   for(let b of r.bad)if(visible(b)){
    this.disc(b.x,b.y,b.rad+2,b.rad+2,'#fff3c4','#531536',2.5)
    this.disc(b.x,b.y,b.rad,b.rad,b.water?'#227bd5':'#e41b42')
