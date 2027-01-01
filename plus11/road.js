@@ -196,15 +196,12 @@ const TalRoad=((D,G)=>{
  }
  // 히든은 장터 또는 마당 정산에서 바로 공개한다. 나머지는 판 종료 때 우선 목표,
  // 이번 탈의 돌파, 먼저 달성한 미션, 다른 탈의 보상 순으로 빈 칸을 채운다.
- function grant(g,settle=false){
+ function grant(g){
   const {b,r}=g,s=ensure(b),x=init(r),q=s.missions12
   const offer=[byKey.m30,byKey.m31]
-  if(settle){
-   if(byKey[q.pin])offer.push(byKey[q.pin])
-   offer.push(...tasks.filter(z=>z.src===r.id),...q.queue.map(k=>byKey[k]),...tasks)
-  }
+  if(byKey[q.pin])offer.push(byKey[q.pin])
+  offer.push(...tasks.filter(z=>z.src===r.id),...q.queue.map(k=>byKey[k]),...tasks)
   for(const z of offer){
-   if(x.earned.length>=2)break
    if(!z||have(b,z)||!ready(s,z))continue
    const list=z.type==='w'?s.weapons:z.type==='i'?b.items:b.masks
    list.push(z.id);x.earned.push(z.key)

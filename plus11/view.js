@@ -124,7 +124,7 @@ function TalUI11(api){
   if(req&&!have(b,req)&&line)line.title=progress(req)
   const start=q('[data-go="start"]')
   if(start&&risk>maxRisk(s)){start.disabled=true;start.textContent='위험도 잠김'}
-  if(q('.ver'))q('.ver').textContent='TALPAN   v1.4.2'
+  if(q('.ver'))q('.ver').textContent='TALPAN   v1.4.5'
   refreshQuestHud()
  }
  function movePage(i){
@@ -169,7 +169,7 @@ function TalUI11(api){
   }
   return '<div class="missions12"><div class="sum12"><b>해금 '+unlocked+' / '+list.length+'</b><span>달성 대기 '+pending+'개</span></div>'+
    '<div class="groups12">'+filters12.map((f,i)=>rb('filter12-'+i,f,group12===i?'on':'')).join('')+'</div>'+
-   '<p class="rule12">누적은 여러 판에 걸쳐, 나머지는 최고 기록으로 표시해요.<br>판당 보상은 두 개예요. 우선 지정한 미션부터 빈칸에 받아요.</p>'+
+   '<p class="rule12">누적은 여러 판에 걸쳐, 나머지는 최고 기록으로 표시해요.<br>조건을 달성하면 개수 제한 없이 즉시 모두 해금돼요.</p>'+
    filtered.map(tile).join('')+'</div>'
  }
  let track=0,journeyTab='paths'
@@ -218,7 +218,7 @@ function TalUI11(api){
    const path=routes[track]||[30,31].filter(visible)
    body='<div class="lanes11">'+['양반','백정','처용','각시','방상시','말뚝이','특별'].slice(0,sheetCount()+1).map((n,i)=>rb('path'+i,n,track===i?'on':'')).join('')+'</div>'+
     '<div class="travel11">'+path.map(i=>rb('mask'+i,art('m',i)+'<small>'+M[i].name.replace('탈','')+'</small>',b.masks.includes(i)?'':'off')).join('')+'</div>'+
-    '<p>한 판에 최대 두 가지 보상을 얻습니다. 조건을 더 채우면 다음 판에 이어서 받습니다.</p>'+
+    '<p>조건을 달성하면 개수 제한 없이 즉시 모두 해금됩니다.</p>'+
     jobs.filter(z=>!z.mission&&path.includes(z.src)).sort((a,c)=>Number(have(b,a))-Number(have(b,c))).map(card).join('')
   }else if(tab==='stamp'){
    body='<div class="unlocks11">'+[3,4,5].map(n=>'<p><b>위험도 '+n+'</b>　'+riskText[n]+'　'+(maxRisk(s)>=n?'열림':Math.min(n-2,diverse(s,n-1))+' / '+(n-2))+'</p>').join('')+'</div>'+
