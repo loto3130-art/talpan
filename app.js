@@ -402,11 +402,12 @@ function weaponStats(w,t){
 function formatItem(it){
  return desc(it.stats,game.r?.id===6?2:1)
 }
+function rangeTag(w){return '<span class="rangeTag '+(w.melee?'melee':'ranged')+'">'+(w.melee?'근접':'원거리')+'</span>'}
 function offer(o,i){
  if(o.sold)return '<article class="offer sold"><div>판매 완료</div></article>'
  let arm=o.type==='w',v=arm?W[o.id]:I[o.id],r=game.r,hp=r.id===11,reason=game.canBuy(o)
  let full=arm&&r.arms.length>=M[r.id].slots&&game.twin(o)>=0
- let text=arm?F[v.f].name+' · '+v.info:v.unique?'고유 · 1개 한정':'보유 '+(r.bag[o.id]||0)+' / '+v.limit
+ let text=arm?rangeTag(v)+' '+F[v.f].name+' · '+v.info:v.unique?'고유 · 1개 한정':'보유 '+(r.bag[o.id]||0)+' / '+v.limit
  let price=hp?'<span class="cash">'+ico('heart')+game.price(o)+'</span>':cash(game.price(o))
  return '<article class="paper offer tier'+o.t+(o.lock?' locked':'')+'">'+tierName(o.t)+round('lock '+i,o.lock?'lock':'open',o.lock?'잠금 해제':'다음 장터까지 잠금','padlock')+
  btn('details '+i,art(arm?'arms':'goods',v.id)+'<h3>'+v.name+'</h3><span class="tag">'+text+'</span><div class="stats">'+(arm?weaponStats(v,o.t):formatItem(v))+'</div>','merch',v.name+' 자세히')+
@@ -452,7 +453,7 @@ function infoCard(o,index=-1,back='close'){
   }
  }
  windowBox('<div class="detail tier'+o.t+'">'+art(isW?'arms':'goods',o.id)+'<h2>'+tierName(o.t)+' '+w.name+'</h2>'+
- (isW?'<p>'+f.name+' · '+w.info+'</p><b>'+weaponStats(w,o.t)+' · 사거리 '+w.range+'</b><p>같은 계열 2개부터 '+desc(f.bonus)+'</p>':'<p>'+formatItem(w)+'</p><p>'+(w.unique?'고유 물건':'최대 '+w.limit+'개')+' · 현재 '+(r.bag[o.id]||0)+'개</p>')+
+ (isW?'<p>'+rangeTag(w)+' '+f.name+' · '+w.info+'</p><b>'+weaponStats(w,o.t)+' · 사거리 '+w.range+'</b><p>같은 계열 2개부터 '+desc(f.bonus)+'</p>':'<p>'+formatItem(w)+'</p><p>'+(w.unique?'고유 물건':'최대 '+w.limit+'개')+' · 현재 '+(r.bag[o.id]||0)+'개</p>')+
  actions+'</div>','',back)
 }
 function stats(){
@@ -481,7 +482,7 @@ function record(i){
  let text={
  m:()=>'<p>'+a.title+' · 무기 '+a.slots+'칸</p><div class="traits">'+traits(a)+'</div><p>시작 무기　'+(a.start.map(j=>W[j].name).join(' · ')||'없음')+'</p><b>'+progressHTML(a)+'</b>',
  i:()=>'<p>'+tierName(a.t)+' '+(a.unique?'고유 물건':'보유 한도 '+a.limit+'개')+'</p><p>'+desc(a.stats)+'</p><b>'+(a.unlock?progressHTML(a):'기본 물건')+'</b>',
- w:()=>'<p>'+F[a.f].name+' · '+a.info+'</p><p>기본 피해 '+a.dmg+' · 주기 '+a.cd+'초 · 거리 '+a.range+'</p>'+scale.map((s,j)=>tierName(j)+' '+Math.round(s*a.dmg)).join('　')+'<p>같은 계열 2개부터 '+desc(F[a.f].bonus)+'</p>',
+ w:()=>'<p>'+rangeTag(a)+' '+F[a.f].name+' · '+a.info+'</p><p>기본 피해 '+a.dmg+' · 주기 '+a.cd+'초 · 거리 '+a.range+'</p>'+scale.map((s,j)=>tierName(j)+' '+Math.round(s*a.dmg)).join('　')+'<p>같은 계열 2개부터 '+desc(F[a.f].bonus)+'</p>',
  e:()=>'<p>'+(i>=26?'우두머리':i>=20?'정예':'일반 요괴')+'</p><p>'+a.info+'</p><b>첫 등장 '+TP.waves.find(w=>w.pool.includes(i)||w.chief===i).n+'마당</b>'
  }[k]()
  windowBox('<div class="detail">'+art(({m:'m',e:'foes',i:'goods',w:'arms'})[k],i)+'<h2>'+a.name+'</h2>'+text+'</div>','','book')
