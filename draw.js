@@ -281,15 +281,24 @@ class Stage {
    this.sprite('arms',id,q.x,q.y,q.mode==='vortex'?68:q.mode==='toss'?43:26,q.a+.8+([25,29].includes(id)||q.mode==='toss'?q.age*15:0))
   }
   this.actor(r,dt)
-  for(let b of r.bad)if(visible(b)){
-   this.disc(b.x,b.y,b.rad+2,b.rad+2,'#fff3c4','#531536',2.5)
-   this.disc(b.x,b.y,b.rad,b.rad,b.water?'#227bd5':'#e41b42')
-   this.disc(b.x-b.rad*.27,b.y-b.rad*.34,b.rad*.38,b.rad*.35,'#fff')
-  }
+  // 피해 숫자를 적탄보다 아래에 그려 탄막 시인성을 최우선으로 확보한다.
   for(let n of g.float){
    let age=(n.dur||.58)-n.life,s=n.pop?n.size*(1+.42*Math.max(0,1-age/.09)):n.size
    c.globalAlpha=Math.min(1,n.life*5.2);this.label(n.text,n.x,n.y,s,n.color)
   }c.globalAlpha=1
+  const badRing=zoneKey==='night'?'#fff7d6':zoneKey==='snow'?'#1f120b':'#3d140c'
+  const badOuter=zoneKey==='night'?'#ffdf7e':zoneKey==='snow'?'#fff8ea':'#fff3c4'
+  for(let b of r.bad)if(visible(b)){
+   this.disc(b.x,b.y,b.rad+3.2,b.rad+3.2,badOuter,badRing,zoneKey==='snow'?3.2:2.6)
+   this.disc(b.x,b.y,b.rad,b.rad,b.water?(zoneKey==='night'?'#3ba8ff':'#1669c9'):(zoneKey==='snow'?'#d9142b':'#f0244a'))
+   this.disc(b.x-b.rad*.27,b.y-b.rad*.34,b.rad*.38,b.rad*.35,'#fff')
+  }
+  // 신명(장단) 한판 피버 활성 시 캐릭터 주변 금빛/주홍 오라
+  if(r.plus11&&r.plus11.fever>0&&r.mode==='fight'){
+   const pf=.5+.5*Math.sin(t*14)
+   c.save();c.strokeStyle=`rgba(255,204,72,${(.45+.35*pf).toFixed(2)})`;c.lineWidth=3+pf*2
+   c.beginPath();c.arc(r.p.x,r.p.y,30+pf*9,0,Math.PI*2);c.stroke();c.restore()
+  }
   let boss=r.en.find(e=>e.id>=26)
   if(boss&&(Math.abs(boss.x-cam.x)>cam.w*.5||Math.abs(boss.y-cam.y)>cam.h*.5)){
    let dx=boss.x-cam.x,dy=boss.y-cam.y,f=Math.min((cam.w/2-42)/Math.abs(dx),(cam.h/2-146)/Math.abs(dy))
@@ -297,6 +306,12 @@ class Stage {
    this.disc(x,y,29,29,'#fff1d5','#c13422',4);this.sprite('foes',boss.id,x,y,51)
   }
   c.restore()
+  if(r.plus11&&r.plus11.fever>0&&r.mode==='fight'){
+   const pulse=.14+.09*Math.sin(t*12)
+   const fg=c.createRadialGradient(this.w/2,this.h/2,Math.min(this.w,this.h)*.28,this.w/2,this.h/2,Math.max(this.w,this.h)*.62)
+   fg.addColorStop(0,'rgba(255,196,64,0)');fg.addColorStop(1,`rgba(255,148,28,${pulse.toFixed(2)})`)
+   c.fillStyle=fg;c.fillRect(0,0,this.w,this.h)
+  }
   if(r.red>0){let h=c.createRadialGradient(this.w/2,this.h/2,0,this.w/2,this.h/2,Math.max(this.w,this.h)*.59)
    h.addColorStop(0,'#f5461a00');h.addColorStop(1,'rgba(230,50,10,'+r.red+')');c.fillStyle=h;c.fillRect(0,0,this.w,this.h)}
   if(this.zoneBanner>0&&r.mode==='fight'){

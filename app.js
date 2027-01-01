@@ -337,7 +337,7 @@ function select(){
  '<div class="traits">'+traits(m)+(opened?'':'<div class="condition">'+ico('lock')+m.unlock[0]+'</div>')+'</div></div>'+
  '<div class="ready"><div class="danger">'+round('riskDown','left','위험도 낮추기')+btn('riskInfo','<small>위험도</small><b>'+risk+' · '+R[risk].name+'</b>','risk')+round('riskUp','right','위험도 높이기')+'</div>'+
  btn('start',opened?'한판 시작 '+ico('next'):ico('lock')+' 미해금','primary big','',!opened)+'</div>'+
- (temp?btn('resumeSave',ico('roll')+' '+M[temp.id].name+' · '+temp.wave+'마당 이어하기','resume wood'):'')+'</div>'+Tutorial.selectChip()+'<small class="ver">TALPAN &nbsp; v1.3</small></section>'
+ (temp?btn('resumeSave',ico('roll')+' '+M[temp.id].name+' · '+temp.wave+'마당 이어하기','resume wood'):'')+'</div>'+Tutorial.selectChip()+'<small class="ver">TALPAN &nbsp; v1.4</small></section>'
 }
 function progressHTML(m){if(!m.unlock)return '기본 탈';let [t,k,n]=m.unlock;return t+' ('+Math.min(n,game.b[k]||0)+'/'+n+')'}
 function belt(shop=false){
@@ -346,7 +346,7 @@ function belt(shop=false){
  return '<div class="belt '+(max>6?'eight':'')+'">'+enumN(max,i=>{
   let a=r.arms[i];if(!a)return '<span class="slot idle">'+ico('plus')+'</span>'
   let rm=rangeMeta(W[a.id])
-  let inner='<i class="rangeDot '+rm.cls+'" aria-hidden="true"></i>'+art('arms',a.id)+'<small>'+tier[a.t]+'</small>'+(shop&&game.twin(a,i)>=0?'<em>합성</em>':'')
+  let inner='<i class="rangeDot '+rm.cls+'" aria-hidden="true">'+rm.short+'</i>'+art('arms',a.id)+'<small>'+tier[a.t]+'</small>'+(shop&&game.twin(a,i)>=0?'<em>합성</em>':'')
   let cls='slot tier'+a.t
   let lbl=W[a.id].name+' '+tier[a.t]+' · '+rm.label
   return shop?btn('arm '+i,inner,cls,lbl):'<span class="'+cls+'" title="'+lbl+'">'+inner+'</span>'
@@ -405,32 +405,46 @@ function formatItem(it){
  return desc(it.stats,game.r?.id===6?2:1)
 }
 function rangeMeta(w){
- if(w.f===4)return {cls:'tool',label:'도구',stats:'도구 피해만 (근접·원거리 0%)'}
+ if(w.f===4)return {cls:'tool',short:'도',label:'도구',stats:'도구 피해만 (근접·원거리 0%)'}
  if(w.melee){
-  if(w.f===2)return {cls:'melee',label:'근접+신기',stats:'근접 + 신기 피해'}
-  if(w.f===3)return {cls:'melee',label:'근접+풍물',stats:'근접 + 풍물 피해'}
-  return {cls:'melee',label:'근접',stats:'근접 피해'}
+  if(w.f===2)return {cls:'melee',short:'근',label:'근접+신기',stats:'근접 + 신기 피해'}
+  if(w.f===3)return {cls:'melee',short:'근',label:'근접+풍물',stats:'근접 + 풍물 피해'}
+  return {cls:'melee',short:'근',label:'근접',stats:'근접 피해'}
  }
- if(w.f===2)return {cls:'magic',label:'원거리+신기',stats:'원거리 + 신기 피해'}
- if(w.f===3)return {cls:'magic',label:'원거리+풍물',stats:'원거리 + 풍물 피해'}
- return {cls:'ranged',label:'원거리',stats:'원거리 피해'}
+ if(w.f===2)return {cls:'magic',short:'신',label:'원거리+신기',stats:'원거리 + 신기 피해'}
+ if(w.f===3)return {cls:'magic',short:'풍',label:'원거리+풍물',stats:'원거리 + 풍물 피해'}
+ return {cls:'ranged',short:'원',label:'원거리',stats:'원거리 피해'}
 }
 function rangeTag(w){const m=rangeMeta(w);return '<span class="rangeTag '+m.cls+'">'+m.label+'</span>'}
+function pinHtml(preview){
+ try{
+  const fn=window.__talpanPinStatus
+  if(typeof fn!=='function'||!game.r)return null
+  return fn(game.r,preview||null)||null
+ }catch{return null}
+}
 function offer(o,i){
  if(o.sold)return '<article class="offer sold"><div>판매 완료</div></article>'
  let arm=o.type==='w',v=arm?W[o.id]:I[o.id],r=game.r,hp=r.id===11,reason=game.canBuy(o)
  let full=arm&&r.arms.length>=M[r.id].slots&&game.twin(o)>=0
- let text=arm?rangeTag(v)+' '+F[v.f].name+' · '+v.info:v.unique?'고유 · 1개 한정':'보유 '+(r.bag[o.id]||0)+' / '+v.limit
+ let rm=arm?rangeMeta(v):null
+ let kindBadge=arm?'<span class="offerKind '+rm.cls+'">'+rm.label+'</span>':''
+ let text=arm?F[v.f].name+' · '+v.info:v.unique?'고유 · 1개 한정':'보유 '+(r.bag[o.id]||0)+' / '+v.limit
+ let pin=pinHtml(o)
+ let pinWarn=(pin&&pin.status==='warn')?'<span class="pinWarn" title="'+(pin.note||'')+'">⚠ 미션 주의</span>':(pin&&pin.status==='fail')?'<span class="pinWarn fail" title="'+(pin.note||'')+'">⚠ 조건 초과</span>':''
  let price=hp?'<span class="cash">'+ico('heart')+game.price(o)+'</span>':cash(game.price(o))
- return '<article class="paper offer tier'+o.t+(o.lock?' locked':'')+'">'+tierName(o.t)+round('lock '+i,o.lock?'lock':'open',o.lock?'잠금 해제':'다음 장터까지 잠금','padlock')+
- btn('details '+i,art(arm?'arms':'goods',v.id)+'<h3>'+v.name+'</h3><span class="tag">'+text+'</span><div class="stats">'+(arm?weaponStats(v,o.t):formatItem(v))+'</div>','merch',v.name+' 자세히')+
+ return '<article class="paper offer tier'+o.t+(o.lock?' locked':'')+(arm?' isArm':'')+'">'+tierName(o.t)+kindBadge+round('lock '+i,o.lock?'lock':'open',o.lock?'잠금 해제':'다음 장터까지 잠금','padlock')+
+ btn('details '+i,art(arm?'arms':'goods',v.id)+'<h3>'+v.name+'</h3><span class="tag">'+text+'</span><div class="stats">'+(arm?weaponStats(v,o.t):formatItem(v))+'</div>'+pinWarn,'merch',v.name+' 자세히')+
  btn('buy '+i,price+'<span>'+(reason|| (full?'합성 구매':'구매'))+'</span>','purchase '+(reason?'cant':''),v.name+' '+(reason||'구매'))+'</article>'
 }
 function shop(){
  let r=game.r,m=M[r.id],free=game.rollCost()===0
  let sets=r.set.map((n,i)=>n>=2?'<span>'+F[i].name+' ×'+n+'</span>':'').join('')
+ let pin=pinHtml(null)
+ let pinBar=pin?'<div class="pinBanner '+pin.status+'"><b>도전 · '+pin.title+'</b><span>'+pin.current+' / '+pin.goal+(pin.note?' · '+pin.note:'')+'</span></div>':''
  root.innerHTML='<section class="stall"><div class="shopbar">'+round('leave','home','저장 후 탈 선택')+title('장터 상점')+btn('build',ico('stat')+'능력치','wood')+'</div>'+
  '<div class="ledger"><div><b>'+r.wave+' 마당 완수</b><small>처치 '+r.roundKills+'  ·  수입 '+r.roundGold+'냥</small></div><div class="wallet"><span>'+ico('heart')+Math.ceil(r.p.hp)+' / '+r.s.hp+'</span>'+cash(r.money)+'</div></div>'+
+ pinBar+
  (r.id===11?'<small class="hpNotice">무당탈은 구매 시 최대 체력을 바칩니다</small>':'')+
  '<div class="offers">'+r.offers.map(offer).join('')+'</div><div class="trade">'+btn('reroll',ico('roll')+'새로고침 '+(free?'무료':cash(game.rollCost())),'wood reroll')+'</div>'+
  '<div class="scroll equip"><div class="equipHead"><b>'+m.name+' <small>Lv. '+r.lv+'</small></b><span>무기 '+r.arms.length+' / '+m.slots+'</span></div>'+belt(true)+
@@ -503,7 +517,7 @@ function record(i){
 function pause(){
  paused=true;resetInput();save()
  windowBox('<h2>잠시 쉬어가기</h2><p>'+game.r.wave+'마당 · '+M[game.r.id].name+'</p><div class="pauseList">'+btn('continue','계속하기','primary')+btn('build',ico('stat')+'능력치와 보관함','wood')+
-  ['bgm','sound','numbers','shake'].map((k,i)=>btn(k,['배경음','효과음','피해 숫자','화면 흔들림'][i]+'　'+(game.b[k]?'켜짐':'꺼짐'),'plain')).join('')+btn('reload','최신 버전 새로받기 (v1.3)','plain')+btn('leave','저장 후 탈 선택','wood')+'</div>','paused','continue')
+  ['bgm','sound','numbers','shake'].map((k,i)=>btn(k,['배경음','효과음','피해 숫자','화면 흔들림'][i]+'　'+(game.b[k]?'켜짐':'꺼짐'),'plain')).join('')+btn('reload','최신 버전 새로받기 (v1.4)','plain')+btn('leave','저장 후 탈 선택','wood')+'</div>','paused','continue')
 }
 function guide(){
  windowBox('<h2>놀이 방법</h2><div class="rules">'+[

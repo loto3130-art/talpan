@@ -411,8 +411,68 @@ body.tut-on[data-mode=level] .rewardBox{padding-top:50px}
 .statNote{font-size:12px;font-weight:700;color:#6e3a16;margin:2px 0 4px}
 
 .belt .slot{position:relative}
-.rangeDot{position:absolute;top:4px;left:4px;width:8px;height:8px;border-radius:50%;border:1.5px solid #fff8ea;box-shadow:0 1px 2px rgba(38,20,10,.35);pointer-events:none;z-index:2}
+.rangeDot{position:absolute;top:2px;left:2px;min-width:15px;height:15px;padding:0 2px;border-radius:5px;border:1.5px solid #fff8ea;box-shadow:0 1px 2px rgba(38,20,10,.45);pointer-events:none;z-index:2;display:grid;place-items:center;font-style:normal;font-size:9.5px;font-weight:900;line-height:1;color:#fff8e6;text-shadow:0 1px 0 rgba(0,0,0,.4)}
 .rangeDot.melee{background:#b44019}
 .rangeDot.ranged{background:#0f766e}
 .rangeDot.magic{background:#6d28d9}
 .rangeDot.tool{background:#a16207}
+
+/* 상점 카드 겉면 무기 종류 배지 (세부정보 안 눌러도 한눈에 구분) */
+.offer.isArm{padding-top:34px}
+.offerKind{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:2;display:inline-flex;align-items:center;justify-content:center;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:900;line-height:1.25;color:#fff8e6;white-space:nowrap;letter-spacing:-.02em;box-shadow:0 2px 4px rgba(45,18,6,.25);pointer-events:none}
+.offerKind.melee{background:#b44019;border:1.5px solid #591c08}
+.offerKind.ranged{background:#0f766e;border:1.5px solid #063d39}
+.offerKind.magic{background:#6d28d9;border:1.5px solid #33194f}
+.offerKind.tool{background:#946212;border:1.5px solid #4a2e04}
+
+/* 도전 미션 핀 실시간 배너 & 경고 */
+.pinBanner{display:flex;align-items:center;justify-content:space-between;gap:8px;width:97%;padding:5px 10px;border-radius:10px;background:#fff4d8;border:1.5px solid #c98a38;font-size:11.5px;color:#5a2e10;box-shadow:0 1px 3px rgba(60,28,8,.15)}
+.pinBanner.warn{background:#fff0cc;border-color:#d97706;color:#78350f}
+.pinBanner.fail{background:#fee2e2;border-color:#b91c1c;color:#7f1d1d}
+.pinBanner b{font-weight:900;white-space:nowrap}
+.pinBanner span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pinWarn{display:inline-block;margin-top:2px;padding:1px 6px;border-radius:999px;background:#d97706;color:#fff8e6;font-size:10px;font-weight:800}
+.pinWarn.fail{background:#b91c1c}
+
+/* 모바일 상점 한 화면 최적화 (v1.4) */
+@media(max-width:760px){
+ body[data-mode=shop] .stall{gap:6px;padding:calc(6px + var(--safe)) 0 max(8px,env(safe-area-inset-bottom,0px))}
+ body.tut-on[data-mode=shop] .stall{padding-top:calc(38px + var(--safe));gap:6px}
+ body[data-mode=shop] .shopbar .ribbon{min-height:33px;font-size:16px;padding:3px 18px}
+ body[data-mode=shop] .ledger{padding:4px 10px;font-size:13px}
+ body[data-mode=shop] .ledger small{font-size:10px}
+ body[data-mode=shop] .wallet .cash{font-size:13.5px}
+ body[data-mode=shop] .offers{gap:7px 8px}
+ body[data-mode=shop] .offer{padding:26px 5px 7px;gap:2px;border-radius:10px}
+ body[data-mode=shop] .offer:not(.isArm){padding-top:24px}
+ body[data-mode=shop] .offer .grade{top:5px;left:5px;padding:2px 4px;font-size:10px}
+ body[data-mode=shop] .offerKind{top:5px;padding:1.5px 6px;font-size:10px}
+ body[data-mode=shop] .round.padlock{width:26px;height:26px;font-size:12px;top:4px;right:4px}
+ body[data-mode=shop] .merch{gap:0}
+ body[data-mode=shop] .merch .art{width:clamp(38px,5.5vh,52px)}
+ body[data-mode=shop] .merch h3{font-size:14.5px;line-height:1.18}
+ body[data-mode=shop] .tag{font-size:10.5px;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ body[data-mode=shop] .stats{font-size:10.5px;min-height:24px;line-height:1.2}
+ body[data-mode=shop] .purchase{min-height:29px;font-size:12.5px;gap:6px;width:93%;padding:2px 4px}
+ body[data-mode=shop] .purchase .cash{font-size:12.5px}
+ body[data-mode=shop] .sold{min-height:112px}
+ body[data-mode=shop] .sold div{font-size:15px}
+ body[data-mode=shop] .reroll{min-height:31px;font-size:13px;padding:0 14px}
+ body[data-mode=shop] .equip{padding:6px 10px 6px}
+ body[data-mode=shop] .equipHead b{font-size:14.5px}
+ body[data-mode=shop] .equipHead small,body[data-mode=shop] .equipHead span{font-size:11px}
+ body[data-mode=shop] .equip .belt{margin:5px 0 6px;gap:4px}
+ body[data-mode=shop] .equip .slot{width:12.2vw;height:12.2vw;max-width:44px;max-height:44px}
+ body[data-mode=shop] .equip .eight .slot{width:9vw;height:9vw;max-width:36px;max-height:36px}
+ body[data-mode=shop] .equipFoot button{font-size:11px}
+ body[data-mode=shop] .shopActions{gap:6px}
+ body[data-mode=shop] .shopActions>span{font-size:10px;padding:4px 6px}
+ body[data-mode=shop] .shopActions .primary.big{min-height:42px;font-size:16px}
+}
+@media(max-width:760px) and (max-height:700px){
+ body[data-mode=shop] .merch .art{width:36px}
+ body[data-mode=shop] .offer{padding:24px 4px 6px}
+ body[data-mode=shop] .offer .stats{min-height:20px;font-size:10px}
+ body[data-mode=shop] .equip .slot{max-width:40px;max-height:40px}
+ body[data-mode=shop] .shopActions .primary.big{min-height:38px;font-size:15px}
+}
