@@ -15,6 +15,8 @@ const shapes={
  stat:'M5 20v-8m7 8V4m7 16V8',plus:'M12 5v14M5 12h14',minus:'M5 12h14',
  home:'M2 11l10-8 10 8 M5 9v12h14V9 M10 21v-7h4v7',sword:'M3 21l6-6 M4 12l8 8 M8 14L18 3h4v4L11 17',
  heart:'M12 21C10 19 2 14 2 8 2 2 9 1 12 6 15 1 22 2 22 8c0 6-8 11-10 13Z',
+ music:'M9 18V5l11-2v12 M9 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0 M20 15a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+ musicOff:'M9 18V5l11-2v12 M9 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0 M20 15a3 3 0 1 1-6 0 3 3 0 1 1 6 0 M3 3l18 18',
 }
 function ico(key){return '<svg class="ico '+key+'" viewBox="0 0 24 24" aria-hidden="true"><path d="'+shapes[key]+'"/></svg>'}
 function art(name,id){
@@ -62,6 +64,29 @@ function signal(id,arg){
 }
 const game=new Talpan({...Talpan.meta(),...read('book')},signal),stage=new Stage(canvas,game)
 temp=read('run');if(temp){selected=temp.id;tab=selected/6|0;risk=temp.risk}
+// 배경음: 선택·상점은 bgm-market, 전투 마당은 bgm-battle. 첫 사용자 제스처에서만 play()를 시도한다.
+const bgm={el:{market:$('bgmMarket'),battle:$('bgmBattle')},vol:{market:.34,battle:.4},v:{market:0,battle:0},mode:null,ready:false,hidden:false}
+for(let k in bgm.el){let a=bgm.el[k];if(a){a.loop=true;a.preload='none';try{a.volume=0}catch{}}}
+function bgmWant(){return game.b.bgm&&bgm.ready&&!bgm.hidden?(active&&game.r?.mode==='fight'?'battle':'market'):null}
+function bgmSync(){
+ let want=bgmWant()
+ if(want!==bgm.mode)bgm.mode=want
+ if(!want)return
+ let a=bgm.el[want];if(!a)return
+ if(a.paused){try{let p=a.play();if(p&&p.catch)p.catch(()=>{})}catch{}}
+}
+function bgmTick(dt){
+ for(let k in bgm.el){
+  let a=bgm.el[k];if(!a)continue
+  let t=k===bgm.mode?bgm.vol[k]:0,v=bgm.v[k]
+  if(v!==t){v+=(t-v)*Math.min(1,dt*6);if(Math.abs(v-t)<.004)v=t;bgm.v[k]=v;try{a.volume=v}catch{}}
+  if(k!==bgm.mode&&v<=0&&!a.paused)a.pause()
+ }
+}
+function bgmPause(){for(let k in bgm.el){let a=bgm.el[k];if(a&&!a.paused)a.pause()}bgm.mode=null}
+function bgmUnlock(){if(!bgm.ready)bgm.ready=true;audioOn();bgmSync()}
+addEventListener('pointerdown',bgmUnlock,{capture:true,passive:true})
+addEventListener('keydown',bgmUnlock,{capture:true})
 function start(){active=true;paused=false;close();game.start(selected,risk)}
 function sign(good,txt){return '<div class="trait '+(good?'pro':'con')+'">'+ico(good?'plus':'minus')+'<span>'+txt+'</span></div>'}
 function traits(m){return sign(true,m.good)+sign(true,m.skill)+sign(false,m.bad)}
@@ -71,7 +96,7 @@ function select(){
   let ok=b.masks.includes(a.id),on=selected===a.id
   return btn('mask '+a.id,ornate+'<div class="portrait">'+art('m',a.id)+'</div><b>'+a.name+'</b>'+(on||!ok?'<em>'+ico(ok?'ok':'lock')+'</em>':''),'mask '+(on?'chosen ':'')+(ok?'':'sealed'),a.name+(ok?'':' · '+a.unlock[0]))
  }).join('')
- root.innerHTML='<section class="selection"><div class="nav">'+btn('book',ico('book')+'도감','wood')+round('guide','help','놀이 방법')+round('sound',b.sound?'sound':'mute','효과음 켜기 또는 끄기')+'</div>'+
+ root.innerHTML='<section class="selection"><div class="nav">'+btn('book',ico('book')+'도감','wood')+round('guide','help','놀이 방법')+round('bgm',b.bgm?'music':'musicOff','배경음 켜기 또는 끄기 · '+(b.bgm?'켜짐':'꺼짐'))+round('sound',b.sound?'sound':'mute','효과음 켜기 또는 끄기 · '+(b.sound?'켜짐':'꺼짐'))+'</div>'+
  '<div class="menu"><div class="brand"><img alt="탈판" src="art/logo.webp"><div class="latin">TALPAN</div></div>'+
  title('탈 고르기',''+b.masks.length+' / 30')+
  '<div class="carousel">'+round('prev','left','이전 탈')+'<div class="deck" id="deck">'+cards+'</div>'+round('next','right','다음 탈')+'</div>'+
@@ -80,7 +105,7 @@ function select(){
  '<div class="traits">'+traits(m)+(opened?'':'<div class="condition">'+ico('lock')+m.unlock[0]+'</div>')+'</div></div>'+
  '<div class="ready"><div class="danger">'+round('riskDown','left','위험도 낮추기')+btn('riskInfo','<small>위험도</small><b>'+risk+' · '+R[risk].name+'</b>','risk')+round('riskUp','right','위험도 높이기')+'</div>'+
  btn('start',opened?'한판 시작 '+ico('next'):ico('lock')+' 미해금','primary big','',!opened)+'</div>'+
- (temp?btn('resumeSave',ico('roll')+' '+M[temp.id].name+' · '+temp.wave+'마당 이어하기','resume wood'):'')+'</div><small class="ver">TALPAN &nbsp; v1.0.5</small></section>'
+ (temp?btn('resumeSave',ico('roll')+' '+M[temp.id].name+' · '+temp.wave+'마당 이어하기','resume wood'):'')+'</div><small class="ver">TALPAN &nbsp; v1.0.6</small></section>'
 }
 function progressHTML(m){if(!m.unlock)return '기본 탈';let [t,k,n]=m.unlock;return t+' ('+Math.min(n,game.b[k]||0)+'/'+n+')'}
 function belt(shop=false){
@@ -128,6 +153,7 @@ function screen(){
  else if(phase==='level'||phase==='chest')reward()
  else if(phase==='win'||phase==='loss')ending()
  else select()
+ bgmSync()
 }
 
 function weaponStats(w,t){
@@ -212,15 +238,16 @@ function record(i){
 function pause(){
  paused=true;resetInput();save()
  windowBox('<h2>잠시 쉬어가기</h2><p>'+game.r.wave+'마당 · '+M[game.r.id].name+'</p><div class="pauseList">'+btn('continue','계속하기','primary')+btn('build',ico('stat')+'능력치와 보관함','wood')+
-  ['sound','numbers','shake'].map((k,i)=>btn(k,['효과음','피해 숫자','화면 흔들림'][i]+'　'+(game.b[k]?'켜짐':'꺼짐'),'plain')).join('')+btn('leave','저장 후 탈 선택','wood')+'</div>','paused','continue')
+  ['bgm','sound','numbers','shake'].map((k,i)=>btn(k,['배경음','효과음','피해 숫자','화면 흔들림'][i]+'　'+(game.b[k]?'켜짐':'꺼짐'),'plain')).join('')+btn('leave','저장 후 탈 선택','wood')+'</div>','paused','continue')
 }
 function guide(){
  windowBox('<h2>놀이 방법</h2><div class="rules">'+[
  ['마당을 누비세요','화면 아무 곳이나 끌어 이동합니다. PC에서는 WASD 또는 방향키를 쓰세요. 무기는 자동으로 가장 가까운 적을 노립니다.'],
- ['스무 마당을 버티세요','엽전을 주우면 돈과 경험치를 얻습니다. 마당이 끝날 때 남은 전리품도 자동으로 거둡니다. 10·20마당은 시간이 끝난 뒤에도 우두머리를 쓰러뜨려야 합니다.'],
+ ['스무 마당을 버티세요','엽전을 주우면 돈과 경험치를 얻습니다. 마당이 끝나면 바닥에 남은 엽전은 절반만 자동으로 거두고, 최대 체력의 18%를 회복합니다. 10·20마당은 시간이 끝난 뒤에도 우두머리를 쓰러뜨려야 합니다.'],
  ['나만의 조합을 만드세요','레벨이 오르면 마당이 끝난 뒤 카드 네 장 중 하나를 고릅니다. 같은 계열 무기 2~6개를 장착하면 보너스가 늘어납니다.'],
  ['장터를 활용하세요','자물쇠를 걸면 새로고침과 다음 장터에서도 상품이 남습니다. 같은 무기와 등급 두 개는 장착 칸을 눌러 합성하세요. 빈 칸이 없으면 구매할 때 자동 합성됩니다.'],
- ['이어하기','잠시 멈추려면 우측 위 버튼이나 Esc를 누르세요. 진행과 해금 기록은 현재 브라우저에 저장됩니다.']
+ ['이어하기','잠시 멈추려면 우측 위 버튼이나 Esc를 누르세요. 진행과 해금 기록은 현재 브라우저에 저장됩니다.'],
+ ['배경음','선택·상점 화면과 전투 마당에 다른 국악풍 배경음이 흐릅니다. 선택 화면 위쪽 음표 버튼이나 잠시 멈춤 메뉴에서 끄고 켤 수 있습니다.']
  ].map(([h,p])=>'<h3>'+h+'</h3><p>'+p+'</p>').join('')+'</div>','long')
 }
 
@@ -240,6 +267,7 @@ function go(cmd){
  case 'riskUp':case 'riskDown':risk=(risk+(key==='riskUp'?1:5))%6;select();break
  case 'riskInfo':windowBox('<h2>위험도 선택</h2><p>적 체력 · 공격력 · 수 · 속도 증가율</p>'+R.map((d,i)=>btn('difficulty '+i,i+' · '+d.name+'　'+[d.hp,d.hit,d.rate,d.speed].map(v=>Math.round((v-1)*100)+'%').join(' / '),'option '+(risk===i?'on':''))).join(''));break
  case 'difficulty':risk=i;close();select();break
+ case 'bgm':game.b.bgm=!game.b.bgm;save();bgmSync();if(paused)pause();else select();break
  case 'sound':case 'shake':case 'numbers':game.b[key]=!game.b[key];save();if(paused)pause();else select();break
  case 'guide':guide();break
  case 'book':book();break
@@ -285,11 +313,14 @@ canvas.addEventListener('pointerdown',e=>{
 canvas.addEventListener('pointermove',drag)
 for(let k of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(k,e=>{if(stick?.id===e.pointerId)stick=null})
 function idle(){if(fighting()&&!paused)pause();else save();resetInput()}
-document.addEventListener('visibilitychange',()=>{if(document.hidden)idle()})
-addEventListener('pagehide',idle);addEventListener('blur',()=>{if(fighting())idle()})
+document.addEventListener('visibilitychange',()=>{if(document.hidden){bgm.hidden=true;bgmPause();idle()}else{bgm.hidden=false;bgmSync()}})
+addEventListener('pagehide',()=>{bgm.hidden=true;bgmPause();idle()})
+addEventListener('pageshow',()=>{bgm.hidden=false;bgmSync()})
+addEventListener('blur',()=>{if(fighting())idle()})
 addEventListener('resize',()=>{stage.resize();if(fighting())stage.draw(null)})
 function loop(t){
  let delta=Math.min(.12,Math.max(0,(t-previous)/1000));previous=t
+ bgmTick(delta)
  if(fighting()&&!paused){
   acc+=delta
   const k=(a,b)=>keys[a]||keys[b]?1:0

@@ -146,8 +146,9 @@ class Stage {
   let c=this.ctx,g=this.g,r=g.r,cam=g.cam,z=this.z,p=r.p,t=r.clock
   if(!this.tex.yard)return
   let shake=g.b.shake&&r.shake>0?r.shake*18:0
+  let wt=performance.now()/1000
   c.setTransform(this.d,0,0,this.d,0,0);c.fillStyle='#eaba77';c.fillRect(0,0,this.w,this.h)
-  c.save();c.translate(this.w/2+shake*Math.sin(t*94),this.h/2+shake*Math.sin(t*74));c.scale(z,z);c.translate(-cam.x,-cam.y)
+  c.save();c.translate(this.w/2+shake*Math.sin(wt*94),this.h/2+shake*Math.sin(wt*74));c.scale(z,z);c.translate(-cam.x,-cam.y)
   c.drawImage(this.tex.yard.im,0,0,2600,1950)
   let visible=o=>Math.abs(o.x-cam.x)<cam.w/2+135&&Math.abs(o.y-cam.y)<cam.h/2+130
   for(let d of r.drops)if(visible(d)){
@@ -174,7 +175,10 @@ class Stage {
    this.disc(b.x,b.y,b.rad,b.rad,b.water?'#227bd5':'#e41b42')
    this.disc(b.x-b.rad*.27,b.y-b.rad*.34,b.rad*.38,b.rad*.35,'#fff')
   }
-  for(let n of g.float){c.globalAlpha=Math.min(1,n.life*4);this.label(n.text,n.x,n.y,n.size,n.color)}c.globalAlpha=1
+  for(let n of g.float){
+   let age=(n.dur||.58)-n.life,s=n.pop?n.size*(1+.42*Math.max(0,1-age/.09)):n.size
+   c.globalAlpha=Math.min(1,n.life*4);this.label(n.text,n.x,n.y,s,n.color)
+  }c.globalAlpha=1
   let boss=r.en.find(e=>e.id>=26)
   if(boss&&(Math.abs(boss.x-cam.x)>cam.w*.5||Math.abs(boss.y-cam.y)>cam.h*.5)){
    let dx=boss.x-cam.x,dy=boss.y-cam.y,f=Math.min((cam.w/2-42)/Math.abs(dx),(cam.h/2-146)/Math.abs(dy))

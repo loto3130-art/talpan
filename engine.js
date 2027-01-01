@@ -6,7 +6,7 @@ const d2=(a,b)=>(a.x-b.x)**2+(a.y-b.y)**2,ang=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x)
 const field={w:2600,h:1950,left:104,right:2496,top:123,bottom:1827}
 function wall(p,r=p.r){p.x=clamp(p.x,field.left+r,field.right-r);p.y=clamp(p.y,field.top+r,field.bottom-r);return p}
 function add(s,b,n=1){for(let k in b)s[k]=(s[k]||0)+b[k]*n;return s}
-function meta(){return {best:-1,kills:0,gold:0,wins:0,clears:[],masks:[0,1,2,3,4,5],items:Array.from({length:90},(_,i)=>i),seen:{w:[],i:[],e:[]},sound:true,numbers:true,shake:true}}
+function meta(){return {best:-1,kills:0,gold:0,wins:0,clears:[],masks:[0,1,2,3,4,5],items:Array.from({length:90},(_,i)=>i),seen:{w:[],i:[],e:[]},sound:true,bgm:true,numbers:true,shake:true}}
 class Game{
  constructor(book=meta(),emit=()=>{},rand=Math.random){this.b=book;this.emit=emit;this.rand=rand;this.r=null;this.fx=[];this.float=[];this.cam={w:800,h:1150,x:1300,y:975}}
  pick(a){return a[Math.floor(this.rand()*a.length)]}
@@ -52,7 +52,7 @@ class Game{
  begin(){
   let r=this.r,p=r.p,cfg=V[r.wave-1]
   this.float=[];this.fx=[]
-  Object.assign(r,{mode:'fight',clock:0,left:cfg.sec,next:0.7,en:[],shots:[],bad:[],drops:[],tools:[],drink:{},tipsy:'',hits:0,roundKills:0,roundGold:0,taxTime:0,over:false,slow:0,rest:0,jump:0,combo:0,turn:0,mx:0,my:0,inv:1.2,red:0,shake:0,ward:r.id===16?2:0,special:3,beats:0,excess:0,moon:false,spins:0})
+  Object.assign(r,{mode:'fight',clock:0,left:cfg.sec,next:0.7,en:[],shots:[],bad:[],drops:[],tools:[],drink:{},tipsy:'',hits:0,roundKills:0,roundGold:0,taxTime:0,over:false,slow:0,rest:0,jump:0,combo:0,turn:0,mx:0,my:0,inv:1.2,red:0,shake:0,hitstop:0,hitCool:0,ward:r.id===16?2:0,special:3,beats:0,excess:0,moon:false,spins:0})
   Object.assign(p,{x:1300,y:975,move:0,dir:1})
   Object.assign(this.cam,{x:p.x,y:p.y})
   if(r.id===8)[r.tipsy,r.drink]=this.pick([['비틀비틀',{speed:-16,haste:42}],['호탕한 웃음',{damage:40,armor:-12}],['술기운',{dodge:25,crit:-15}],['고주망태',{haste:-20,regen:3}]])
@@ -176,12 +176,16 @@ class Game{
   if(r.mode!=='fight')return
   if(r.en.some(e=>!e.dead&&e.id>=26)){r.over=true;return}
   if(r.id===9){let n=r.en.filter(e=>!e.dead).length;this.earn(n);this.experience(n)}
-  for(let d of r.drops)if(!d.taken)this.collect(d)
+  // 마당 종료 시 바닥에 남은 엽전은 절반만 거둔다. 나머지 절반은 직접 주워야 한다. 보물 상자는 그대로 챙긴다.
+  let left=0;for(let d of r.drops)if(!d.taken&&!d.chest)left+=d.value
+  left=Math.round(left*.5)
+  if(left>0){this.earn(left,true);this.experience(.38*left);this.emit('coin')}
+  for(let d of r.drops)if(!d.taken&&d.chest)this.collect(d)
   r.drops=[];r.en=[];r.shots=[];r.bad=[];r.tools=[]
   if(r.id===0)this.earn(Math.min(35,Math.floor(r.money*.1)))
   if(r.id===19)r.money=Math.floor(r.money*.85)
   this.earn(8+Math.floor(r.wave*1.4)+r.s.harvest,true)
-  this.heal(r.s.hp*.38);this.high('wave',r.wave);this.high('clear'+r.id,r.wave);this.count('rounds')
+  this.heal(r.s.hp*.18);this.high('wave',r.wave);this.high('clear'+r.id,r.wave);this.count('rounds')
   if(!r.hits)this.count('clean')
   if(!b.clears.includes(r.id))b.clears.push(r.id)
   b.diverse=b.clears.length
@@ -192,14 +196,22 @@ class Game{
   else this.advance()
  }
  end(win){this.r.mode=win?'win':'loss';this.check();this.emit('end',win)}
+ // 짧은 히트스톱. 연달아 터져 렉처럼 보이지 않게 쿨다운을 둔다.
+ freeze(t,kill=false){
+  const r=this.r;if(!r||r.mode!=='fight'||r.over)return
+  if(r.hitCool>0&&!(kill&&(r.hitstop||0)<t))return
+  r.hitstop=Math.max(r.hitstop||0,t);r.hitCool=.18
+ }
 
  // 마당 전투. 화면 효과는 진행 저장에서 분리한다.
  effect(type,p,size,color='#fff3a4',dur=.26,a=0,to=null){
-  if(this.fx.length>155)this.fx.shift()
+  if(this.fx.length>=48)this.fx.shift()
   this.fx.push({type,x:p.x,y:p.y,size,color,life:dur,dur,a,tx:to?.x,ty:to?.y})
  }
- note(p,text,color='#fff9db',size=21){
-  if(this.float.length<60)this.float.push({x:p.x+(this.rand()-.5)*21,y:p.y-p.r-9,text,color,size,life:.58})
+ note(p,text,color='#fff9db',size=21,pop=false){
+  if(this.float.length>=24)return
+  let life=pop?.62:.58
+  this.float.push({x:p.x+(this.rand()-.5)*21,y:p.y-p.r-9,text,color,size,life,dur:life,pop:pop?1:0})
  }
  near(pos,range=9999,skip=[]){
   let best=range*range,t=null
@@ -238,6 +250,9 @@ class Game{
  die(e){
   let r=this.r,s=r.s;if(e.dead)return
   e.dead=true;r.kills++;r.roundKills++;this.count('kills')
+  // 처치 순간의 미세한 손맛. 정예·우두머리는 조금 더 묵직하게, 히트스톱도 함께.
+  if(e.id>=20){this.freeze(.036,true);r.shake=Math.max(r.shake,e.id>=26?.3:.16)}
+  else if(r.shake<.03)r.shake=.03
   if(e.id>=20){if(e.id<26)this.count('elites');if(e.id===26)this.count('boss1');if(e.id===27)this.count('boss2');this.check()}
   this.experience(e.id>=20?8:.62)
   let drops=e.id>=20||this.rand()<(r.id===9?.5:1)*Math.max(.32,1-.047*(r.wave-1))
@@ -278,7 +293,8 @@ class Game{
     apply(e);if(r.id===2)for(let t of r.en)if(t!==e&&!t.dead&&d2(t,e)<160**2)apply(t)
    }
   }
-  if(this.b.numbers&&(!dot||val>6))this.note(e,val+(crit?'!':''),crit?'#ffda37':dot?'#ffac58':'#fffbea',crit?32:20)
+  if(crit){this.freeze(.018);r.shake=Math.max(r.shake,.055)}
+  if(this.b.numbers&&(!dot||val>6))this.note(e,val+(crit?'!':''),crit?'#ffdf3a':dot?'#ffac58':'#fffbea',crit?36:20,crit)
   if(e.hp<=0)this.die(e)
  }
  splash(o,radius,dmg,fx='',color='#ffb83c',shape='wave'){
@@ -483,6 +499,16 @@ class Game{
  step(dt,mx=0,my=0){
   const r=this.r;if(!r||r.mode!=='fight')return
   let p=r.p,s=r.s,c=this.cam,cfg=V[r.wave-1]
+  if(r.hitCool>0)r.hitCool=Math.max(0,r.hitCool-dt)
+  if(r.hitstop>0){
+   // 히트스톱: 물리와 타이머만 잠깐 멈추고, 화면 흔들림·피격 플래시·팝업·타격 이펙트는 계속 흐르게 둔다.
+   r.hitstop=Math.max(0,r.hitstop-dt)
+   for(let k of ['red','shake'])r[k]=Math.max(0,r[k]-dt)
+   for(let a of this.fx)a.life-=dt
+   for(let a of this.float){a.life-=dt;a.y-=dt*57}
+   this.fx=this.fx.filter(a=>a.life>0);this.float=this.float.filter(a=>a.life>0)
+   return
+  }
   r.clock+=dt;r.left=Math.max(0,cfg.sec-r.clock)
   for(let k of ['inv','red','shake','slow','combo','turn','special','next'])r[k]-=dt
   for(let a of this.fx)a.life-=dt;for(let a of this.float){a.life-=dt;a.y-=dt*57}
