@@ -398,7 +398,10 @@ body.tut-on[data-mode=level] .rewardBox{padding-top:50px}
  #tutHi,#tutHi.area{animation:none}
 }
 
-/* 무기 근접 / 원거리 배지 */
+/* 무기 실제 적용 피해 배지 */
 .rangeTag{display:inline-block;padding:1px 6px;border-radius:999px;font-size:11px;font-weight:800;line-height:1.35;color:#fff7e2;vertical-align:middle;text-shadow:none;letter-spacing:-0.01em}
 .rangeTag.melee{background:#b44019;border:1px solid #591c08}
 .rangeTag.ranged{background:#0f766e;border:1px solid #063d39}
+.rangeTag.magic{background:#6d3fa0;border:1px solid #33194f}
+.rangeTag.tool{background:#946212;border:1px solid #4a2e04}
+.statNote{font-size:12px;font-weight:700;color:#6e3a16;margin:2px 0 4px}
