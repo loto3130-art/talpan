@@ -13,12 +13,27 @@
 <meta name="apple-mobile-web-app-title" content="탈판">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="mobile-web-app-capable" content="yes">
-<link rel="stylesheet" href="style.css?v=1.0.5">
+<link rel="preload" as="image" href="art/gate-bg.webp">
+<link rel="stylesheet" href="style.css?v=1.0.7">
 </head>
 <body>
 <div id="back"></div>
 <canvas id="yard" aria-label="탈판 장터 마당"></canvas>
-<main id="ui"></main>
+<main id="ui" inert></main>
+<div id="gate" class="gate" role="dialog" aria-modal="true" aria-label="탈판 대문. 누르면 대문이 열리며 입장합니다.">
+<div class="gate-blur" aria-hidden="true"></div>
+<div class="gate-scene">
+<i class="gate-leaf left" aria-hidden="true"></i>
+<i class="gate-leaf right" aria-hidden="true"></i>
+<i class="gate-flash" aria-hidden="true"></i>
+<i class="gate-frame" aria-hidden="true"></i>
+<div class="gate-ui">
+<img class="gate-logo" src="art/logo.webp" alt="탈판" draggable="false">
+<button type="button" class="gate-open" id="gateOpen"><span class="gate-label">대문 열기 <i>·</i> 입장하기</span><small>탭하면 장터 가락이 울립니다</small></button>
+</div>
+<button type="button" class="gate-bgm" id="gateBgm" aria-label="배경음 켜기 또는 끄기"></button>
+</div>
+</div>
 <div id="overlay" hidden></div>
 <div id="toast" role="status"></div>
 <audio id="bgmMarket" src="audio/bgm-market.mp3" loop preload="none"></audio>
@@ -27,6 +42,6 @@
 <script src="data.js?v=1.0.6"></script>
 <script src="engine.js?v=1.0.6"></script>
 <script src="draw.js?v=1.0.6"></script>
-<script src="app.js?v=1.0.6"></script>
+<script src="app.js?v=1.0.7"></script>
 </body>
 </html>

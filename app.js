@@ -87,6 +87,64 @@ function bgmPause(){for(let k in bgm.el){let a=bgm.el[k];if(a&&!a.paused)a.pause
 function bgmUnlock(){if(!bgm.ready)bgm.ready=true;audioOn();bgmSync()}
 addEventListener('pointerdown',bgmUnlock,{capture:true,passive:true})
 addEventListener('keydown',bgmUnlock,{capture:true})
+// 대문 첫 화면: 새로고침·재시작마다 대문을 지나 첫 제스처로 오디오 잠금을 푼다.
+const gateEl=$('gate'),gateBgmBtn=$('gateBgm')
+let gateOpen=false,gateDone=!gateEl
+function unlockAudio(){audioOn()}
+function gateDrum(){
+ if(!game.b.sound||!audio)return
+ try{
+  let now=audio.currentTime
+  // 둔탁한 북 '둥'
+  let o=audio.createOscillator(),g=audio.createGain()
+  o.type='sine';o.frequency.setValueAtTime(118,now);o.frequency.exponentialRampToValueAtTime(44,now+.24)
+  g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(.6,now+.008);g.gain.exponentialRampToValueAtTime(.0001,now+.34)
+  o.connect(g);g.connect(bus);o.start(now);o.stop(now+.37)
+  let t=audio.createOscillator(),tg=audio.createGain()
+  t.type='triangle';t.frequency.setValueAtTime(168,now);t.frequency.exponentialRampToValueAtTime(58,now+.15)
+  tg.gain.setValueAtTime(.0001,now);tg.gain.exponentialRampToValueAtTime(.22,now+.006);tg.gain.exponentialRampToValueAtTime(.0001,now+.19)
+  t.connect(tg);tg.connect(bus);t.start(now);t.stop(now+.2)
+  // 나무 문짝이 열리는 짧은 노이즈
+  let len=Math.max(1,(audio.sampleRate*.42)|0),buf=audio.createBuffer(1,len,audio.sampleRate),d=buf.getChannelData(0)
+  for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.2)
+  let n=audio.createBufferSource();n.buffer=buf
+  let f=audio.createBiquadFilter();f.type='bandpass';f.Q.value=1.05;f.frequency.setValueAtTime(190,now+.03);f.frequency.exponentialRampToValueAtTime(1250,now+.42)
+  let ng=audio.createGain();ng.gain.setValueAtTime(.0001,now);ng.gain.exponentialRampToValueAtTime(.34,now+.06);ng.gain.exponentialRampToValueAtTime(.0001,now+.44)
+  n.connect(f);f.connect(ng);ng.connect(bus);n.start(now);n.stop(now+.46)
+ }catch{}
+}
+function gateBgmFace(){
+ if(!gateBgmBtn)return
+ gateBgmBtn.innerHTML=ico(game.b.bgm?'music':'musicOff')
+ let label='배경음 켜기 또는 끄기 · '+(game.b.bgm?'켜짐':'꺼짐')
+ gateBgmBtn.setAttribute('aria-label',label);gateBgmBtn.title=label
+}
+function gateEnter(){
+ if(gateOpen||!gateEl)return;gateOpen=true
+ // 첫 탭/클릭 콜스택 안에서 동기적으로: 오디오 잠금 해제 + 북·문 효과음 + 배경음 즉시 재생
+ unlockAudio()
+ gateDrum()
+ if(game.b.bgm){
+  bgm.ready=true;bgm.hidden=false
+  bgmSync()
+  let a=bgm.el.market
+  if(a&&a.paused){try{let p=a.play();if(p&&p.catch)p.catch(()=>{})}catch{}}
+ }
+ // 시각 연출: 대문이 문짝 중심에서 살짝 줌인하며 좌우로 갈라져 페이드아웃
+ gateEl.classList.add('opening');gateEl.setAttribute('aria-hidden','true')
+ let reduce=false;try{reduce=matchMedia('(prefers-reduced-motion: reduce)').matches}catch{}
+ setTimeout(()=>{gateDone=true;gateEl.remove();root.removeAttribute('inert');document.documentElement.dataset.gate='done'},reduce?220:720)
+}
+function gateBgmToggle(ev){
+ ev.stopPropagation()
+ unlockAudio();bgm.ready=true
+ game.b.bgm=!game.b.bgm;save();bgmSync();gateBgmFace()
+}
+if(gateEl){
+ gateBgmFace()
+ gateEl.addEventListener('click',ev=>{if(ev.target.closest&&ev.target.closest('#gateBgm'))return;gateEnter()})
+ gateBgmBtn.addEventListener('click',gateBgmToggle)
+}else root.removeAttribute('inert')
 function start(){active=true;paused=false;close();game.start(selected,risk)}
 function sign(good,txt){return '<div class="trait '+(good?'pro':'con')+'">'+ico(good?'plus':'minus')+'<span>'+txt+'</span></div>'}
 function traits(m){return sign(true,m.good)+sign(true,m.skill)+sign(false,m.bad)}
@@ -105,7 +163,7 @@ function select(){
  '<div class="traits">'+traits(m)+(opened?'':'<div class="condition">'+ico('lock')+m.unlock[0]+'</div>')+'</div></div>'+
  '<div class="ready"><div class="danger">'+round('riskDown','left','위험도 낮추기')+btn('riskInfo','<small>위험도</small><b>'+risk+' · '+R[risk].name+'</b>','risk')+round('riskUp','right','위험도 높이기')+'</div>'+
  btn('start',opened?'한판 시작 '+ico('next'):ico('lock')+' 미해금','primary big','',!opened)+'</div>'+
- (temp?btn('resumeSave',ico('roll')+' '+M[temp.id].name+' · '+temp.wave+'마당 이어하기','resume wood'):'')+'</div><small class="ver">TALPAN &nbsp; v1.0.6</small></section>'
+ (temp?btn('resumeSave',ico('roll')+' '+M[temp.id].name+' · '+temp.wave+'마당 이어하기','resume wood'):'')+'</div><small class="ver">TALPAN &nbsp; v1.0.7</small></section>'
 }
 function progressHTML(m){if(!m.unlock)return '기본 탈';let [t,k,n]=m.unlock;return t+' ('+Math.min(n,game.b[k]||0)+'/'+n+')'}
 function belt(shop=false){
@@ -301,6 +359,11 @@ document.addEventListener('click',ev=>{
 })
 function fighting(){return active&&game.r?.mode==='fight'}
 addEventListener('keydown',ev=>{
+ if(!gateDone){
+  let t=ev.target,onBtn=t&&t.closest&&t.closest('button')
+  if((ev.key==='Enter'||ev.key===' '||ev.code==='Space')&&!ev.repeat&&!onBtn){ev.preventDefault();gateEnter()}
+  return
+ }
  if(ev.key==='Escape'&&!ev.repeat){if(!layer.hidden)go(layer.querySelector('.x')?.dataset.go||'close');else if(fighting())pause();return}
  if(fighting()&&!paused){if(ev.code.startsWith('Arrow'))ev.preventDefault();keys[ev.code]=true}
 })
