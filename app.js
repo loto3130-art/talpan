@@ -30,22 +30,158 @@ const title=(s,small='')=>'<div class="ribbon"><span>'+s+'</span>'+(small?'<smal
 const ornate='<i class="orn"></i><i class="orn tr"></i><i class="orn bl"></i><i class="orn br"></i>'
 const pad=v=>String(v).padStart(2,'0')
 const enumN=(n,cb)=>Array.from({length:n},(_,i)=>cb(i)).join('')
-let audio,bus,times={},paused=false,active=false,selected=0,risk=0,tab=0,bookView='m',page=0,stick=null,keys={},previous=0,acc=0,lastSave=0,temp=null,toastTimer,storageError=false
+let audio,bus,bgmBus,noiseBuf,times={},coinStreak=0,lastCoinAt=-9,lastBossWave=0,voiceDuck=false,paused=false,active=false,selected=0,risk=0,tab=0,bookView='m',page=0,stick=null,keys={},previous=0,acc=0,lastSave=0,temp=null,toastTimer,storageError=false
 const sound={
- tap:[540,320,.055,.08],buy:[770,1340,.115,.09],hurt:[146,39,.21,.17],coin:[1280,1880,.065,.04],pop:[275,65,.09,.05],swipe:[420,77,.13,.055],fire:[660,222,.058,.031],level:[464,1530,.24,.08],begin:[170,42,.22,.13],chime:[980,1390,.17,.09],unlock:[390,1120,.22,.08],end:[236,60,.46,.12]
+ tap:[540,320,.055,.08],buy:[770,1340,.115,.09],sell:[1160,1740,.12,.09],merge:[680,1520,.26,.12],lock:[360,210,.07,.09],reroll:[620,420,.14,.08],hurt:[146,39,.21,.17],coin:[1280,1880,.065,.04],pop:[275,65,.09,.05],swipe:[420,77,.13,.055],fire:[660,222,.058,.031],level:[464,1530,.24,.08],begin:[170,42,.22,.13],boss:[110,82,.75,.18],chime:[980,1390,.17,.09],unlock:[390,1120,.22,.08],end:[236,60,.46,.12],win:[523,1046,.5,.13],loss:[185,55,.6,.14]
+}
+const sfxCd={coin:.052,pop:.065,swipe:.072,fire:.078,hurt:.11,tap:.04}
+function getNoise(){
+ if(noiseBuf||!audio)return noiseBuf
+ let len=Math.max(1,(audio.sampleRate*.55)|0),buf=audio.createBuffer(1,len,audio.sampleRate),d=buf.getChannelData(0)
+ for(let i=0;i<len;i++)d[i]=Math.random()*2-1
+ noiseBuf=buf;return buf
+}
+function tone(f1,f2,dur,vol,type='sine',delay=0,dest=bus){
+ let t=audio.currentTime+delay,o=audio.createOscillator(),g=audio.createGain()
+ o.type=type;o.frequency.setValueAtTime(Math.max(24,f1),t)
+ if(f2!==f1)o.frequency.exponentialRampToValueAtTime(Math.max(24,f2),t+dur)
+ g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(vol,t+Math.min(.008,dur*.15))
+ g.gain.exponentialRampToValueAtTime(.0001,t+dur)
+ o.connect(g);g.connect(dest);o.start(t);o.stop(t+dur+.02)
+}
+function burst(f1,f2,dur,vol,q=1.2,delay=0,type='bandpass'){
+ let buf=getNoise();if(!buf)return
+ let t=audio.currentTime+delay,src=audio.createBufferSource(),fl=audio.createBiquadFilter(),g=audio.createGain()
+ src.buffer=buf;fl.type=type;fl.Q.value=q
+ fl.frequency.setValueAtTime(Math.max(60,f1),t)
+ if(f2!==f1)fl.frequency.exponentialRampToValueAtTime(Math.max(60,f2),t+dur)
+ g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(vol,t+Math.min(.012,dur*.2))
+ g.gain.exponentialRampToValueAtTime(.0001,t+dur)
+ src.connect(fl);fl.connect(g);g.connect(bus);src.start(t);src.stop(t+dur+.02)
+}
+function gongHit(base=110,dur=1.15,vol=.16,delay=0){
+ tone(base,base*.97,dur,vol,'sine',delay)
+ tone(base*1.51,base*1.48,dur*.82,vol*.48,'triangle',delay)
+ tone(base*2.38,base*2.33,dur*.65,vol*.24,'sine',delay)
+ tone(base*3.17,base*3.09,dur*.42,vol*.12,'sine',delay)
+ burst(base*2.2,base*1.4,dur*.25,vol*.35,.9,delay)
+}
+function drumHit(f1=128,f2=46,dur=.24,vol=.26,delay=0){
+ tone(f1,f2,dur,vol,'sine',delay)
+ tone(f1*1.42,f2*1.2,dur*.52,vol*.38,'triangle',delay)
+ burst(950,260,.045,vol*.28,1.3,delay)
 }
 function audioOn(){
- try{if(!audio){audio=new (window.AudioContext||window.webkitAudioContext)();bus=audio.createGain();bus.gain.value=.65;bus.connect(audio.destination)}
- if(audio.state==='suspended')audio.resume().catch(()=>{})}catch{}
+ try{
+  if(!audio){
+   audio=new (window.AudioContext||window.webkitAudioContext)()
+   bus=audio.createGain();bus.gain.value=.72;bus.connect(audio.destination)
+   bgmBus=audio.createGain();bgmBus.gain.value=1;bgmBus.connect(audio.destination)
+   if(typeof bgmBindNodes==='function')bgmBindNodes()
+  }
+  if(audio.state==='suspended')audio.resume().catch(()=>{})
+ }catch{}
 }
-function play(id){
- if(!game.b.sound||!audio||audio.state!=='running'||!sound[id])return
- let now=audio.currentTime;if(now-(times[id]??-2)<.066)return;times[id]=now
- let [a,b,t,v]=sound[id],o=audio.createOscillator(),env=audio.createGain()
- o.type=['swipe','hurt','fire'].includes(id)?'triangle':'sine'
- o.frequency.setValueAtTime(a,now);o.frequency.exponentialRampToValueAtTime(b,now+t)
- env.gain.setValueAtTime(.0001,now);env.gain.exponentialRampToValueAtTime(v,now+.005);env.gain.exponentialRampToValueAtTime(.0001,now+t)
- o.connect(env);env.connect(bus);o.start(now);o.stop(now+t+.01)
+function play(id,arg){
+ if(!game.b.sound||!audio||audio.state!=='running')return
+ if(id==='end')id=arg?'win':'loss'
+ if(!sound[id])return
+ let now=audio.currentTime,cd=sfxCd[id]??.055
+ if(now-(times[id]??-2)<cd)return;times[id]=now
+ let jitter=1+(Math.random()-.5)*.08
+ switch(id){
+ case 'tap':
+  tone(640*jitter,360,.042,.085,'triangle')
+  burst(1650,900,.028,.055,2.2)
+  break
+ case 'lock':
+  tone(420*jitter,240,.06,.095,'triangle')
+  tone(210,130,.07,.07,'sine',.035)
+  burst(900,450,.035,.045,1.8)
+  break
+ case 'reroll':
+  for(let i=0;i<3;i++)burst(1100+i*240,680,.038,.06,2.1,i*.042)
+  tone(523,.99*523,.06,.045,'triangle',.02)
+  tone(659,659,.07,.04,'triangle',.09)
+  break
+ case 'coin':{
+  coinStreak=(now-lastCoinAt<.9)?Math.min(7,coinStreak+1):0;lastCoinAt=now
+  let pitch=Math.pow(1.05946,coinStreak)*(1+(Math.random()-.5)*.02)
+  tone(1320*pitch,1760*pitch,.075,.048,'sine')
+  tone(2640*pitch,3130*pitch,.055,.022,'triangle',.008)
+  break
+ }
+ case 'buy':
+  tone(1318,1568,.085,.055,'sine')
+  tone(784,784,.16,.075,'triangle',.025)
+  tone(1174,1174,.2,.075,'sine',.075)
+  burst(3200,2000,.04,.025,2.8,.01)
+  break
+ case 'sell':
+  for(let i=0;i<2;i++){tone(1480*(1+i*.22),1960*(1+i*.15),.08,.05,'sine',i*.045);tone(2960*(1+i*.18),2600,.05,.02,'triangle',i*.045+.006)}
+  tone(880,660,.11,.045,'triangle',.09)
+  break
+ case 'merge':
+  burst(2400,700,.07,.13,1.5)
+  tone(920,1840,.14,.095,'triangle')
+  tone(1174,1174,.28,.09,'sine',.06)
+  tone(1568,1568,.32,.075,'sine',.1)
+  tone(2349,2349,.36,.04,'sine',.13)
+  break
+ case 'swipe':
+  burst(620*jitter,180,.135,.072,1.15)
+  tone(260*jitter,92,.1,.042,'triangle')
+  break
+ case 'fire':
+  tone(740*jitter,280,.052,.038,'triangle')
+  burst(2200*jitter,900,.042,.028,1.7)
+  break
+ case 'pop':
+  drumHit(210*jitter,64,.09,.095)
+  burst(1100,420,.048,.045,1.2)
+  break
+ case 'hurt':
+  drumHit(142,36,.24,.28)
+  burst(360,110,.14,.14,.8)
+  break
+ case 'level':{
+  let notes=[523.25,587.33,659.25,783.99,1046.5]
+  notes.forEach((f,i)=>tone(f,f,.26,.085,'triangle',i*.055))
+  tone(1046.5,1046.5,.42,.06,'sine',.28)
+  break
+ }
+ case 'chime':
+  tone(880,880,.3,.085,'sine')
+  tone(1318.5,1318.5,.34,.065,'sine',.05)
+  tone(1760,1760,.4,.045,'triangle',.1)
+  break
+ case 'unlock':{
+  let notes=[523.25,659.25,783.99,1046.5,1318.5]
+  notes.forEach((f,i)=>tone(f,f,.32,.08,'triangle',i*.06))
+  gongHit(220,.75,.07,.16)
+  break
+ }
+ case 'begin':
+  drumHit(168,68,.11,.16,0)
+  drumHit(152,58,.11,.18,.11)
+  drumHit(124,42,.3,.28,.23)
+  break
+ case 'boss':
+  drumHit(112,38,.36,.32,0)
+  gongHit(108,1.45,.17,.08)
+  break
+ case 'win':{
+  let notes=[523.25,659.25,783.99,1046.5,1174.66,1567.98]
+  notes.forEach((f,i)=>tone(f,f,.45,.085,'triangle',i*.075))
+  gongHit(196,1.3,.1,.26)
+  break
+ }
+ case 'loss':
+  drumHit(116,38,.42,.28,0)
+  tone(220,165,.5,.09,'triangle',.14)
+  gongHit(82,1.35,.12,.22)
+  break
+ }
 }
 function read(key){try{return JSON.parse(localStorage.getItem('talpan1.'+key))}catch{return null}}
 function save(){
@@ -59,15 +195,44 @@ function save(){
 function toast(txt,ms=2150){clearTimeout(toastTimer);$('toast').textContent=txt;$('toast').classList.add('show');toastTimer=setTimeout(()=>$('toast').classList.remove('show'),ms)}
 function signal(id,arg){
  if(id==='begin'||id==='screen'||id==='end'){save();screen()}
+ if(id==='begin'){
+  let w=game.r?.wave||0
+  if((w===10||w===20)&&lastBossWave!==w){lastBossWave=w;play('boss');return}
+  if(w<10)lastBossWave=0
+ }
  if(id==='unlock')toast(arg+' 해금!')
- play(id)
+ play(id,arg)
 }
 const game=new Talpan({...Talpan.meta(),...read('book')},signal),stage=new Stage(canvas,game)
 temp=read('run');if(temp){selected=temp.id;tab=selected/6|0;risk=temp.risk}
-// 배경음: 선택·상점은 bgm-market, 전투 마당은 bgm-battle. 첫 사용자 제스처에서만 play()를 시도한다.
-const bgm={el:{market:$('bgmMarket'),battle:$('bgmBattle')},vol:{market:.34,battle:.4},v:{market:0,battle:0},mode:null,ready:false,hidden:false}
+// 배경음: 선택·상점은 bgm-market, 일반 전투는 bgm-battle, 10·20마당 보스전은 bgm-boss.
+// 동일 출처 환경에서는 Web Audio GainNode로 연결해 iOS Safari에서도 볼륨 페이드·성우 덕킹이 먹힌다.
+const bossEl=new Audio('audio/bgm-boss.mp3');bossEl.preload='none'
+const bgm={el:{market:$('bgmMarket'),battle:$('bgmBattle'),boss:bossEl},gain:{},bound:false,vol:{market:.34,battle:.39,boss:.42},v:{market:0,battle:0,boss:0},mode:null,ready:false,hidden:false}
 for(let k in bgm.el){let a=bgm.el[k];if(a){a.loop=true;a.preload='none';try{a.volume=0}catch{}}}
-function bgmWant(){return game.b.bgm&&bgm.ready&&!bgm.hidden?(active&&game.r?.mode==='fight'?'battle':'market'):null}
+function bgmBindNodes(){
+ if(bgm.bound||!audio||!bgmBus||!location.protocol.startsWith('http'))return
+ try{
+  for(let k in bgm.el){
+   let a=bgm.el[k];if(!a)continue
+   let src=audio.createMediaElementSource(a),g=audio.createGain()
+   g.gain.value=bgm.v[k]||0
+   src.connect(g);g.connect(bgmBus)
+   bgm.gain[k]=g
+   try{a.volume=1}catch{}
+  }
+  bgm.bound=true
+ }catch{bgm.bound=false}
+}
+function bgmWant(){
+ if(!game.b.bgm||!bgm.ready||bgm.hidden)return null
+ if(active&&game.r?.mode==='fight'){
+  let w=game.r.wave||0
+  if(w===10||w===20||game.r.foes?.some(f=>f.boss))return 'boss'
+  return 'battle'
+ }
+ return 'market'
+}
 function bgmSync(){
  let want=bgmWant()
  if(want!==bgm.mode)bgm.mode=want
@@ -76,14 +241,23 @@ function bgmSync(){
  if(a.paused){try{let p=a.play();if(p&&p.catch)p.catch(()=>{})}catch{}}
 }
 function bgmTick(dt){
+ let duck=voiceDuck?.38:1
  for(let k in bgm.el){
   let a=bgm.el[k];if(!a)continue
-  let t=k===bgm.mode?bgm.vol[k]:0,v=bgm.v[k]
-  if(v!==t){v+=(t-v)*Math.min(1,dt*6);if(Math.abs(v-t)<.004)v=t;bgm.v[k]=v;try{a.volume=v}catch{}}
+  let t=k===bgm.mode?bgm.vol[k]*duck:0,v=bgm.v[k]
+  let spd=t>v?3.2:4.5
+  if(v!==t){
+   v+=(t-v)*Math.min(1,dt*spd)
+   if(Math.abs(v-t)<.004)v=t
+   bgm.v[k]=v
+   if(bgm.bound&&bgm.gain[k])bgm.gain[k].gain.value=v
+   else try{a.volume=v}catch{}
+  }
   if(k!==bgm.mode&&v<=0&&!a.paused)a.pause()
  }
 }
 function bgmPause(){for(let k in bgm.el){let a=bgm.el[k];if(a&&!a.paused)a.pause()}bgm.mode=null}
+window.__talpanVoiceDuck=on=>{voiceDuck=!!on}
 function bgmUnlock(){if(!bgm.ready)bgm.ready=true;audioOn();bgmSync()}
 addEventListener('pointerdown',bgmUnlock,{capture:true,passive:true})
 addEventListener('keydown',bgmUnlock,{capture:true})
@@ -359,9 +533,10 @@ function go(cmd){
  case 'details':infoCard(r.offers[i]);break
  case 'arm':infoCard({...r.arms[i],type:'w'},i);break
  case 'buy':if(game.buy(i)){play('buy');shop();save();Tutorial.event('buy')}else toast(game.canBuy(r.offers[i]));break
- case 'sell':case 'merge':if(game[key](i)){close();shop();save();play('buy');if(key==='merge')Tutorial.event('merge')}break
- case 'lock':game.lock(i);shop();save();Tutorial.event('lock');break
- case 'reroll':if(game.roll()){shop();save()}else toast(r.offers.every(o=>o.lock)?'잠금을 먼저 풀어 주세요':'엽전이 부족합니다');break
+ case 'sell':if(game.sell(i)){close();shop();save();play('sell')}break
+ case 'merge':if(game.merge(i)){close();shop();save();play('merge');Tutorial.event('merge')}break
+ case 'lock':game.lock(i);play('lock');shop();save();Tutorial.event('lock');break
+ case 'reroll':if(game.roll()){play('reroll');shop();save()}else toast(r.offers.every(o=>o.lock)?'잠금을 먼저 풀어 주세요':'엽전이 부족합니다');break
  case 'go':game.next();break
  }
 }
