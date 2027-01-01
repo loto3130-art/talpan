@@ -11,7 +11,7 @@ function TalUI11(api){
  if(state().temp&&!state().temp.plus11)s.legacy=Math.max(s.legacy,Math.min(5,state().temp.risk||0))
  const visible=id=>id<30||b.masks.includes(id)
  const shown=()=>M.filter(m=>visible(m.id))
- const openJob=z=>visible(z.src)&&(z.type!=='m'||visible(z.id))
+ const openJob=z=>(z.mission||visible(z.src))&&(z.type!=='m'||visible(z.id))
  const sheetCount=()=>Math.ceil(shown().length/6)
  const art=(name,id)=>{
   if(name==='m'&&id>=30)return '<i aria-hidden="true" class="art new11" style="background-position:'+(id-30)*100+'% 0%"></i>'
@@ -93,8 +93,7 @@ function TalUI11(api){
  const progress=z=>{
   if(have(b,z))return '해금 완료'
   if(ready(s,z))return '판 종료 시 빈 보상 칸에 지급'
-  if(z.id===30&&z.type==='m')return '할미탈 '+Math.min(s.best[14],10)+'/10 · 완주 탈 '+Math.min(2,diverse(s))+'/2'
-  if(z.id===31&&z.type==='m')return '우탕이탈 '+Math.max(...s.steps[30].slice(1))+'/20 · 완주 탈 '+Math.min(3,diverse(s))+'/3'
+  if(z.mission)return score12(z)
   return Math.min(z.wave,Math.max(...s.steps[z.src].slice(z.risk)))+' / '+z.wave+'마당'
  }
  function select(){
@@ -131,6 +130,47 @@ function TalUI11(api){
   const n=sheetCount(),index=(i+n)%n
   api.flip(index,shown()[index*6].id)
  }
+ // 도전 미션 · 보상 ID가 같은 카드는 기존 해금도 그대로 인정한다.
+ const filters12=['전체','빌드 퍼즐','능력','장비','전투','수집']
+ let group12=0
+ const counted12=n=>n.toLocaleString('ko-KR')
+ function score12(z){
+  const {goal,unit}=z.mission,n=s.missions12.progress[z.key]||0
+  if(n<goal&&(have(b,z)||s.missions12.carried.includes(z.key)))return '이전 기록'
+  return counted12(n)+' / '+counted12(goal)+unit
+ }
+ function board12(jobs,rb){
+  const q=s.missions12,list=jobs.filter(z=>z.mission)
+  const unlocked=list.filter(z=>have(b,z)).length,pending=list.filter(z=>!have(b,z)&&ready(s,z)).length
+  const category=z=>({묘수:'빌드 퍼즐',생존:'전투'}[z.mission.group]||z.mission.group)
+  const order=z=>q.pin===z.key?-1:have(b,z)?3:ready(s,z)?0:z.mission.group==='묘수'?1:2
+  const filtered=list.filter(z=>!group12||category(z)===filters12[group12]).sort((a,b)=>order(a)-order(b))
+  const hints={
+   w9:'10마당이 끝날 때의 공격 속도 보너스를 확인해요.',
+   i116:'남은 체력이 아닌 최대 체력을 확인해요.',
+   w42:'첫 진열은 제외해요. 무료로 직접 새로고친 횟수는 포함해요.',
+   w34:'등급은 달라도 돼요. 모든 칸의 무기 이름을 맞춰 보세요.',
+   i111:'두 수치 중 하나만 0 이하여도 돼요.',
+   i106:'가시, 철가시, 반사경, 해태의 반사탄, 사자의 피격 파동, 연소로 마지막 일격을 가하세요.',
+   m19:'구매를 마친 뒤 다음 마당을 누르는 순간의 잔액이에요.',
+   i115:'진입 체력부터 확인해요. 재생과 흡혈도 주의하세요. 마당 종료 보너스 회복은 제외해요.'
+  }
+  function tile(z){
+   const m=z.mission,open=have(b,z),done=open||ready(s,z),focus=q.pin===z.key
+   const pct=done?100:Math.floor((q.progress[z.key]||0)*100/m.goal)
+   const status=open?'해금 완료':done?'달성 · 대기':focus?'우선 목표':'진행 중'
+   return '<article class="quest12 '+(open?'done12':done?'waiting12':'')+(focus?' focus12':'')+'" data-quest="'+z.key+'">'+
+    '<div class="name12"><span>'+category(z)+'</span><h3>'+m.title+'</h3><strong>'+status+'</strong></div>'+
+    '<p>'+z.label+'</p><div class="track12"><div aria-hidden="true"><i style="width:'+pct+'%"></i></div><b>'+score12(z)+'</b></div>'+
+    '<div class="prize12">'+art(family[z.type],z.id)+'<b>'+pretty(z)+'</b>'+
+    (open?'':rb('pin12-'+z.key,focus?'지정 해제':'우선 지정',focus?'chosen12':''))+'</div>'+
+    (focus&&hints[z.key]?'<p class="hint12">'+hints[z.key]+'</p>':'')+'</article>'
+  }
+  return '<div class="missions12"><div class="sum12"><b>해금 '+unlocked+' / '+list.length+'</b><span>달성 대기 '+pending+'개</span></div>'+
+   '<div class="groups12">'+filters12.map((f,i)=>rb('filter12-'+i,f,group12===i?'on':'')).join('')+'</div>'+
+   '<p class="rule12">누적은 여러 판에 걸쳐, 나머지는 최고 기록으로 표시해요.<br>판당 보상은 두 개예요. 우선 지정한 미션부터 빈칸에 받아요.</p>'+
+   filtered.map(tile).join('')+'</div>'
+ }
  let track=0,journeyTab='paths'
  function journey(tab=journeyTab){
   festival.silence()
@@ -145,6 +185,18 @@ function TalUI11(api){
     if(!control){if(e.target===box)box.close();return}
     const key=control.dataset.road
     if(key==='close')return box.close()
+    if(key.startsWith('filter12-')){
+     group12=Number(key.slice(9));return journey('missions')
+    }
+    if(key.startsWith('pin12-')){
+     const id=key.slice(6),z=byKey[id],m=s.missions12
+     if(z?.mission&&openJob(z)&&!have(b,z)){
+      m.pin=m.pin===id?'':id
+      api.save();journey('missions')
+      q('[data-quest="'+id+'"] button',box)?.focus({preventScroll:true})
+     }
+     return
+    }
     if(key.startsWith('path')){track=+key.slice(4);journey('paths')}
     else if(key.startsWith('mask')){
      const i=+key.slice(4);box.close();movePage(Math.floor(i/6));go('mask '+i)
@@ -154,18 +206,19 @@ function TalUI11(api){
   const rb=(k,txt,cls='')=>'<button type="button" data-road="'+k+'" class="'+cls+'">'+txt+'</button>'
   const masks=shown(),jobs=tasks.filter(openJob),bits=masks.map(m=>s.stamps[m.id])
   const head='<header>'+rb('close','×','exit11')+'<h2>탈판 두루마리</h2><p>보상 '+jobs.filter(z=>have(b,z)).length+' / '+jobs.length+'　·　도장 '+stamps({stamps:bits})+' / '+masks.length*6+'</p><div class="tab11">'+
-   [['paths','해금 길'],['stamp','완주 도장'],['sets','이중 계열']].map(([k,l])=>rb(k,l,k===tab?'on':'')).join('')+'</div></header>'
+   [['paths','해금 길'],['missions','도전 미션'],['stamp','완주 도장'],['sets','이중 계열']].map(([k,l])=>rb(k,l,k===tab?'on':'')).join('')+'</div></header>'
   const card=z=>{
    const open=have(b,z)
    return '<div class="task11 '+(open?'done':'')+'">'+art(family[z.type],z.id)+'<div><b>'+pretty(z)+'</b><p>'+z.label+'</p><small>'+(z.obj.trick|| (z.type==='w'?tagName(z.obj):z.type==='m'?z.obj.title:D.desc(z.obj.stats)))+'</small><strong>'+progress(z)+'</strong></div></div>'
   }
   let body=''
-  if(tab==='paths'){
+  if(tab==='missions')body=board12(jobs,rb)
+  else if(tab==='paths'){
    const path=routes[track]||[30,31].filter(visible)
    body='<div class="lanes11">'+['양반','백정','처용','각시','방상시','말뚝이','특별'].slice(0,sheetCount()+1).map((n,i)=>rb('path'+i,n,track===i?'on':'')).join('')+'</div>'+
     '<div class="travel11">'+path.map(i=>rb('mask'+i,art('m',i)+'<small>'+M[i].name.replace('탈','')+'</small>',b.masks.includes(i)?'':'off')).join('')+'</div>'+
     '<p>한 판에 최대 두 가지 보상을 얻습니다. 조건을 더 채우면 다음 판에 이어서 받습니다.</p>'+
-    jobs.filter(z=>track===6?z.src>=30||z.id===30&&z.type==='m':path.includes(z.src)&&!(z.id===30&&z.type==='m')).sort((a,c)=>Number(have(b,a))-Number(have(b,c))).map(card).join('')
+    jobs.filter(z=>!z.mission&&path.includes(z.src)).sort((a,c)=>Number(have(b,a))-Number(have(b,c))).map(card).join('')
   }else if(tab==='stamp'){
    body='<div class="unlocks11">'+[3,4,5].map(n=>'<p><b>위험도 '+n+'</b>　'+riskText[n]+'　'+(maxRisk(s)>=n?'열림':Math.min(n-2,diverse(s,n-1))+' / '+(n-2))+'</p>').join('')+'</div>'+
     '<b>위험도 0~2 완주　'+bits.reduce((n,k)=>n+(k&7).toString(2).split('1').length-1,0)+' / '+bits.length*3+'</b>'+

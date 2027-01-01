@@ -1,5 +1,5 @@
 'use strict'
-;(({wrap,init,D})=>{
+;(({wrap,init,D,record,grant})=>{
  const tau=2*Math.PI,dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
  const angle=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x)
  const spirit=(r,txt)=>{const x=init(r);x.call=txt;x.until=r.clock+1.3}
@@ -10,7 +10,7 @@
   if(d.chest){
    if(b[113]&&!x.box&&r.loot>before){x.box=true;r.loot++}
   }else if(manual){
-   x.fresh++
+   x.fresh++;record(this,'i112',x.fresh)
    if(b[105]&&x.fresh%12===0)this.heal(4)
    if(b[112]&&x.fresh%20===0)for(let o of r.drops)if(!o.chest)o.magnet=true
   }
@@ -18,9 +18,15 @@
  })
  wrap('earn',function(base,...args){
   const r=this.r,old=r.earned,out=base(...args)
+  const delta=r.earned-old
+  if(delta>0){
+   record(this,'m31',delta,true)
+   if(r.mode==='fight')record(this,'w43',r.roundGold)
+   if(r.mode==='shop')grant(this)
+  }
   if(r.id===31){
-   const x=init(r);x.coins+=Math.max(0,r.earned-old)
-   while(x.coins>=20){x.coins-=20;x.shields=Math.min(2,x.shields+1)}
+   const x=init(r);x.coins+=Math.max(0,delta)
+   while(x.coins>=32){x.coins-=32;x.shields=Math.min(2,x.shields+1)}
   }
   return out
  })
@@ -29,6 +35,8 @@
   const r=this.r,x=init(r),b=r.bag,number=r.kills+1,round=r.roundKills+1
   const out=base(e)
   if(!e.dead)return out
+  record(this,'m22',r.kills)
+  if(e.id>=20&&e.id<26)record(this,'m17',1,true)
   if(r.id===30&&number%12===0){
    x.bananas.push({x:e.x,y:e.y,t:r.clock})
    if(x.bananas.length>24)x.bananas.shift()
@@ -42,20 +50,45 @@
   return out
  })
  wrap('hurt',function(base,e,raw,origin,fx='',strength=1,dot=false){
-  const r=this.r
+  const r=this.r,impact=raw
   if(!dot&&e&&r.bag[102]&&e.id<20&&!e.dead&&e.born<=0){
    e.tally11=(e.tally11||0)+1
    if(e.tally11>=7){this.note(e,'명부!', '#ffe491',24);raw=Math.max(raw,e.hp*5+1)}
   }
-  return base(e,raw,origin,fx,strength,dot)
+  // foes()가 연소 틱을 실행할 때만 계수한다. 접촉 가시와 연리지 벼락은 제외.
+  const burning=dot&&!this.contact12&&origin===r.p&&e&&!e.dead&&e.tick===.5&&raw===e.burn
+  // 반사탄의 충돌 목록에는 hurt 직전에 대상 UID가 추가된다. 관통해도 한 번씩만 센다.
+  const live=e&&!e.dead&&e.born<=0
+  let indirect=burning||this.contact12&&origin===r.p&&(dot||r.id===10&&fx==='push')
+  if(live&&strength===.68&&(r.id===25||r.bag[115]||r.bag[120])){
+   const shot=r.shots.find(a=>a.counter12&&a.hit.length>a.paid12&&a.hit[a.hit.length-1]===e.uid&&a.dmg===impact&&a.fx===fx)
+   if(shot){shot.paid12=shot.hit.length;indirect=true}
+  }
+  const out=base(e,raw,origin,fx,strength,dot)
+  if(live&&e.dead&&indirect){
+   const x=init(r)
+   x.indirect12=(x.indirect12||0)+1
+   record(this,'i106',x.indirect12)
+   if(burning)record(this,'i117',1,true)
+  }
+  return out
  })
  // 기존 엔진이 이미 추첨한 치명타 여부를 넘겨받는다. 별도 난수 추첨 없음.
  D.crit11=function(g,e){
+  record(g,'i110',1,true)
   const r=g.r,x=init(r)
   if(!r.bag[110]||r.clock<(x.ticks[110]||0))return
   let t=g.near(e,310,[e.uid]);if(!t)return
   x.ticks[110]=r.clock+1;g.effect('chain',e,0,'#fff',.2,0,t);g.hurt(t,25+2*r.wave,e,'',1,true)
  }
+ // 투사체의 기존 모양·피해·속성은 유지한다. 반사경, 해태탈, 철가시로 나온 탄에만 출처 표시.
+ wrap('shot',function(base,pos,a,dmg,id,fx,range,mode,extra,size){
+  const r=this.r,n=r.shots.length,out=base(pos,a,dmg,id,fx,range,mode,extra,size)
+  const reflected=id===32&&fx==='fire'&&mode==='bolt'&&
+   (r.id===25&&range===620&&extra===8||r.bag[115]&&range===540&&extra===2)
+  if(r.shots.length>n&&(reflected||this.spikes12))Object.assign(r.shots[n],{counter12:true,paid12:0})
+  return out
+ })
  wrap('hit',function(base,dmg,e,bullet=false){
   const r=this.r,p=r.p,b=r.bag,x=init(r)
   if(r.inv<=0&&p.hp>0&&r.id===31&&x.shields>0){
@@ -63,9 +96,15 @@
    this.splash(p,192,20+r.wave*2.6,'push','#e33e20','lotus')
    return
   }
-  const hits=r.hits,free=r.inv<=0&&!r.ward&&p.hp>0,out=base(dmg,e,bullet)
+  const hits=r.hits,free=r.inv<=0&&!r.ward&&p.hp>0
+  let out
+  this.contact12=true
+  try{out=base(dmg,e,bullet)}finally{this.contact12=false}
   if(r.hits>hits&&p.hp>0){
-   if(b[120])this.spokes(8,9+r.wave*1.7,27)
+   if(b[120]){
+    this.spikes12=true
+    try{this.spokes(8,9+r.wave*1.7,27)}finally{this.spikes12=false}
+   }
    if(b[115]){
     let n=0
     for(const a of r.bad)if(a.life>0&&n++<6){
@@ -74,6 +113,7 @@
     }
    }
   }else if(free&&r.inv>0&&r.hits===hits){
+   record(this,'i109',1,true)
    if(b[109]){
     this.effect('lotus',p,195,'#ff7882',.34)
     for(const t of r.en)if(dist(t,p)<195)t.slow=2
@@ -85,7 +125,7 @@
  wrap('end',function(base,win){
   const r=this.r,x=init(r)
   if(!win&&r.p.hp<=0&&r.bag[116]&&!x.revive){
-   x.revive=true;r.p.hp=Math.ceil(r.s.hp/2);r.inv=2.3
+   x.low12=false;x.revive=true;r.p.hp=Math.ceil(r.s.hp/2);r.inv=2.3
    this.effect('lotus',r.p,260,'#ffa09c',.6);this.note(r.p,'환생!','#91fff1',34);return
   }
   return base(win)
@@ -134,7 +174,8 @@
     const d=dist(fruit,p)
     if(d<34){
      if(p.hp>=r.s.hp&&x.fruitLuck<30){
-      x.fruitLuck+=2;r.bonus.luck=(r.bonus.luck||0)+2;g.refresh();g.note(p,'행운 +2','#ffe46d',23)
+      const gain=Math.min(30-x.fruitLuck,x.fruitLuck<20?2:1)
+      x.fruitLuck+=gain;r.bonus.luck=(r.bonus.luck||0)+gain;g.refresh();g.note(p,'행운 +'+gain,'#ffe46d',23)
      }else if(p.hp<r.s.hp){g.heal(5);g.note(p,'바나나!','#a7ff97',23)}
      fruit.gone=true
     }else if(d<r.s.magnet){fruit.x+=(p.x-fruit.x)*Math.min(1,dt*515/d);fruit.y+=(p.y-fruit.y)*Math.min(1,dt*515/d)}
