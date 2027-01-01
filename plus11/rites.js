@@ -3,7 +3,34 @@
  const tau=2*Math.PI,dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
  const angle=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x)
  const spirit=(r,txt)=>{const x=init(r);x.call=txt;x.until=r.clock+1.3}
- // '처치'나 '피해' 등 기존 함수가 완료된 사건만 처리한다. 보상과 무적 판정을 재구현하지 않는다.
+ // v1.3 • 양반과 각시의 초반 보정은 실제 무기 피해에 적용한다. 미션의 기준 스탯은 유지한다.
+ const fade=(wave,last)=>Math.max(0,Math.min(1,(last+4-wave)/4))
+ const opening=r=>r.risk<3?0:(r.risk-2)/3*fade(r.wave,7)
+ const breeze=r=>Math.max(0,(r.risk-3)/2)
+ wrap('damage',function(base,w,t){
+  const r=this.r,amount=base(w,t)
+  if(r.id===0)return amount*(1+.13*opening(r))
+  if(r.id===3)return amount*(1+.10*breeze(r)*fade(r.wave,10))
+  return amount
+ })
+ // 공격에서 나온 흡혈만 제한한다. 초당 회복, 아이템, 정산 회복은 원래 규칙이다.
+ wrap('heal',function(base,n){
+  const r=this.r
+  if(!this.drain13||!(n>0)||r.p.hp>=r.s.hp)return base(n)
+  if(r.risk===0||(r.risk===1&&r.id!==1))return base(n)
+  const x=init(r),s=r.s
+  // 전투 시간으로만 차는 회복량. 백정은 순간 흡혈 여유를 주고 지속 회복률을 낮춘다.
+  const steal=s.steal+(r.id===28&&!r.moon?12:0)
+  const rate=(1.6+s.hp*.048+.27*steal)*(r.id===1 ? .95 : 1)
+  const burst=rate*(r.id===1 ? 1.12 : .78)
+  let pool=x.drain13
+  if(!pool||pool.wave!==r.wave)pool=x.drain13={wave:r.wave,at:r.clock,left:burst}
+  pool.left=Math.min(burst,pool.left+rate*Math.max(0,r.clock-pool.at))
+  pool.at=r.clock
+  const allowed=Math.min(n,pool.left)
+  pool.left-=allowed
+  if(allowed>0)return base(allowed)
+ })
  wrap('collect',function(base,d){
   const r=this.r,x=init(r),b=r.bag,manual=r.mode==='fight'&&r.left>0&&!d.taken&&dist(r.p,d)<54
   const before=r.loot,out=base(d)
@@ -64,7 +91,10 @@
    const shot=r.shots.find(a=>a.counter12&&a.hit.length>a.paid12&&a.hit[a.hit.length-1]===e.uid&&a.dmg===impact&&a.fx===fx)
    if(shot){shot.paid12=shot.hit.length;indirect=true}
   }
-  const out=base(e,raw,origin,fx,strength,dot)
+  const prev=this.drain13
+  this.drain13=live&&!dot
+  let out
+  try{out=base(e,raw,origin,fx,strength,dot)}finally{this.drain13=prev}
   if(live&&e.dead&&indirect){
    const x=init(r)
    x.indirect12=(x.indirect12||0)+1
@@ -96,11 +126,18 @@
    this.splash(p,192,20+r.wave*2.6,'push','#e33e20','lotus')
    return
   }
+  if(r.id===3){
+   // R3에서 초반 탄 피해 6% 완화. R4·5는 각각 10%와 15%에 연속 피격 보호를 더한다.
+   if(bullet)dmg*=1-(r.risk===3 ? .18 : .15)*opening(r)
+   dmg*=1-.18*breeze(r)
+   if(p.hp<=r.s.hp*.5)dmg*=1-.15*breeze(r)
+  }
   const hits=r.hits,free=r.inv<=0&&!r.ward&&p.hp>0
   let out
   this.contact12=true
   try{out=base(dmg,e,bullet)}finally{this.contact12=false}
   if(r.hits>hits&&p.hp>0){
+   if(r.id===3)r.inv+=.16*breeze(r)
    if(b[120]){
     this.spikes12=true
     try{this.spokes(8,9+r.wave*1.7,27)}finally{this.spikes12=false}
@@ -113,6 +150,7 @@
     }
    }
   }else if(free&&r.inv>0&&r.hits===hits){
+   if(r.id===3)r.inv+=.20*breeze(r)
    record(this,'i109',1,true)
    if(b[109]){
     this.effect('lotus',p,195,'#ff7882',.34)
