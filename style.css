@@ -409,3 +409,10 @@ body.tut-on[data-mode=level] .rewardBox{padding-top:50px}
 .rangeTag.magic{background:#6d3fa0;border:1px solid #33194f}
 .rangeTag.tool{background:#946212;border:1px solid #4a2e04}
 .statNote{font-size:12px;font-weight:700;color:#6e3a16;margin:2px 0 4px}
+
+.belt .slot{position:relative}
+.rangeDot{position:absolute;top:4px;left:4px;width:8px;height:8px;border-radius:50%;border:1.5px solid #fff8ea;box-shadow:0 1px 2px rgba(38,20,10,.35);pointer-events:none;z-index:2}
+.rangeDot.melee{background:#b44019}
+.rangeDot.ranged{background:#0f766e}
+.rangeDot.magic{background:#6d28d9}
+.rangeDot.tool{background:#a16207}

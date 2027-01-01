@@ -337,7 +337,7 @@ function select(){
  '<div class="traits">'+traits(m)+(opened?'':'<div class="condition">'+ico('lock')+m.unlock[0]+'</div>')+'</div></div>'+
  '<div class="ready"><div class="danger">'+round('riskDown','left','위험도 낮추기')+btn('riskInfo','<small>위험도</small><b>'+risk+' · '+R[risk].name+'</b>','risk')+round('riskUp','right','위험도 높이기')+'</div>'+
  btn('start',opened?'한판 시작 '+ico('next'):ico('lock')+' 미해금','primary big','',!opened)+'</div>'+
- (temp?btn('resumeSave',ico('roll')+' '+M[temp.id].name+' · '+temp.wave+'마당 이어하기','resume wood'):'')+'</div>'+Tutorial.selectChip()+'<small class="ver">TALPAN &nbsp; v1.2.2</small></section>'
+ (temp?btn('resumeSave',ico('roll')+' '+M[temp.id].name+' · '+temp.wave+'마당 이어하기','resume wood'):'')+'</div>'+Tutorial.selectChip()+'<small class="ver">TALPAN &nbsp; v1.3</small></section>'
 }
 function progressHTML(m){if(!m.unlock)return '기본 탈';let [t,k,n]=m.unlock;return t+' ('+Math.min(n,game.b[k]||0)+'/'+n+')'}
 function belt(shop=false){
@@ -345,9 +345,11 @@ function belt(shop=false){
  if(!max)return '<span class="lion">사자놀음 · 맨몸 전투</span>'
  return '<div class="belt '+(max>6?'eight':'')+'">'+enumN(max,i=>{
   let a=r.arms[i];if(!a)return '<span class="slot idle">'+ico('plus')+'</span>'
-  let inner=art('arms',a.id)+'<small>'+tier[a.t]+'</small>'+(shop&&game.twin(a,i)>=0?'<em>합성</em>':'')
+  let rm=rangeMeta(W[a.id])
+  let inner='<i class="rangeDot '+rm.cls+'" aria-hidden="true"></i>'+art('arms',a.id)+'<small>'+tier[a.t]+'</small>'+(shop&&game.twin(a,i)>=0?'<em>합성</em>':'')
   let cls='slot tier'+a.t
-  return shop?btn('arm '+i,inner,cls,W[a.id].name+' '+tier[a.t]):'<span class="'+cls+'">'+inner+'</span>'
+  let lbl=W[a.id].name+' '+tier[a.t]+' · '+rm.label
+  return shop?btn('arm '+i,inner,cls,lbl):'<span class="'+cls+'" title="'+lbl+'">'+inner+'</span>'
  })+'</div>'
 }
 function hud(){
@@ -501,7 +503,7 @@ function record(i){
 function pause(){
  paused=true;resetInput();save()
  windowBox('<h2>잠시 쉬어가기</h2><p>'+game.r.wave+'마당 · '+M[game.r.id].name+'</p><div class="pauseList">'+btn('continue','계속하기','primary')+btn('build',ico('stat')+'능력치와 보관함','wood')+
-  ['bgm','sound','numbers','shake'].map((k,i)=>btn(k,['배경음','효과음','피해 숫자','화면 흔들림'][i]+'　'+(game.b[k]?'켜짐':'꺼짐'),'plain')).join('')+btn('reload','최신 버전 새로받기 (v1.2.2)','plain')+btn('leave','저장 후 탈 선택','wood')+'</div>','paused','continue')
+  ['bgm','sound','numbers','shake'].map((k,i)=>btn(k,['배경음','효과음','피해 숫자','화면 흔들림'][i]+'　'+(game.b[k]?'켜짐':'꺼짐'),'plain')).join('')+btn('reload','최신 버전 새로받기 (v1.3)','plain')+btn('leave','저장 후 탈 선택','wood')+'</div>','paused','continue')
 }
 function guide(){
  windowBox('<h2>놀이 방법</h2><div class="rules">'+[
