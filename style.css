@@ -476,3 +476,44 @@ body.tut-on[data-mode=level] .rewardBox{padding-top:50px}
  body[data-mode=shop] .equip .slot{max-width:40px;max-height:40px}
  body[data-mode=shop] .shopActions .primary.big{min-height:38px;font-size:15px}
 }
+/* 상점 계열·이중계열 찾기 모달 (v1.4.3) */
+.shopBtns{display:flex;align-items:center;gap:5px;flex:none}
+.shopBtns .wood{padding-inline:9px;font-size:12px;min-height:32px;white-space:nowrap}
+.dualModal{text-align:left}
+.dualModal h2{text-align:center}
+.dsChips{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin:8px 0 6px}
+.dsChips button{min-height:30px;padding:3px 10px;border-radius:999px;border:1.5px solid #b88240;background:#fff8df;color:#5c3012;font-size:12px;font-weight:800;white-space:nowrap}
+.dsChips button.on{background:#a43119;border-color:#681b0c;color:#fff5cf}
+.dsSub{font-size:12px;color:#6e401d;text-align:center;margin:4px 0 8px}
+.dsBonus{background:#f7e5b4;border:1px solid #c9974c;border-radius:10px;padding:6px 10px;margin:4px 0 8px;text-align:center}
+.dsBonus b{display:block;font-size:12.5px;color:#0c6155;margin-bottom:2px}
+.dsBonus p{font-size:11px;line-height:1.4;color:#5a3418;margin:0}
+.dsBonus span.on{font-weight:900;color:#b43218;text-decoration:underline}
+.dsList{display:flex;flex-direction:column;gap:6px;max-height:54dvh;overflow-y:auto;padding-right:2px}
+.dsRow{display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:11px;background:#fffaf0;border:1px solid #cfa05e}
+.dsRow.own{background:#e9f7f2;border-color:#2a8b78}
+.dsRow.lock{background:#f4ead4;opacity:.92}
+.dsRow .art{width:42px;flex:none}
+.dsRow.lock .art{filter:grayscale(.55) brightness(.88)}
+.dsInfo{flex:1;min-width:0}
+.dsHead{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.dsHead b{font-size:14px;color:#4a2611}
+.dsOwn,.dsOpen,.dsLock{margin-left:auto;font-size:10.5px;font-weight:800;padding:1px 6px;border-radius:999px;white-space:nowrap}
+.dsOwn{background:#0f766e;color:#fff8e6}
+.dsOpen{background:#e5f0d7;color:#0c6155}
+.dsLock{background:#e7d3b0;color:#7a3e1d}
+.dsTags{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:3px}
+.dsTag{font-style:normal;font-size:10.5px;font-weight:800;padding:1px 6px;border-radius:6px;background:#f3dfae;color:#683718;border:1px solid #cfa05a}
+.dsTag.hi{background:#b44019;color:#fff8e6;border-color:#681c08}
+.dsTags small{font-size:11px;color:#6c4223}
+.dsFoot{margin-top:4px}
+.dsPin{min-height:25px;padding:2px 9px;border-radius:7px;border:1px solid #8eaa80;background:#edf3d9;color:#0c6155;font-size:11px;font-weight:800}
+.dsPin.on{background:#a43119;border-color:#7f2716;color:#fff2c5}
+@media(max-width:760px){
+ body[data-mode=shop] .shopBtns .wood{font-size:11px;padding:0 7px;min-height:29px}
+ .dsChips{gap:4px}
+ .dsChips button{font-size:11px;padding:2px 8px;min-height:27px}
+ .dsRow{padding:6px 7px;gap:7px}
+ .dsRow .art{width:36px}
+ .dsHead b{font-size:13px}
+}

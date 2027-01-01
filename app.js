@@ -338,7 +338,7 @@ function select(){
  '<div class="traits">'+traits(m)+(opened?'':'<div class="condition">'+ico('lock')+m.unlock[0]+'</div>')+'</div></div>'+
  '<div class="ready"><div class="danger">'+round('riskDown','left','위험도 낮추기')+btn('riskInfo','<small>위험도</small><b>'+risk+' · '+R[risk].name+'</b>','risk')+round('riskUp','right','위험도 높이기')+'</div>'+
  btn('start',opened?'한판 시작 '+ico('next'):ico('lock')+' 미해금','primary big','',!opened)+'</div>'+
- (temp?btn('resumeSave',ico('roll')+' '+M[temp.id].name+' · '+temp.wave+'마당 이어하기','resume wood'):'')+'</div>'+Tutorial.selectChip()+'<small class="ver">TALPAN &nbsp; v1.4.2</small></section>'
+ (temp?btn('resumeSave',ico('roll')+' '+M[temp.id].name+' · '+temp.wave+'마당 이어하기','resume wood'):'')+'</div>'+Tutorial.selectChip()+'<small class="ver">TALPAN &nbsp; v1.4.3</small></section>'
 }
 function progressHTML(m){if(!m.unlock)return '기본 탈';let [t,k,n]=m.unlock;return t+' ('+Math.min(n,game.b[k]||0)+'/'+n+')'}
 function belt(shop=false){
@@ -443,7 +443,7 @@ function shop(){
  let sets=r.set.map((n,i)=>n>=2?'<span>'+F[i].name+' ×'+n+'</span>':'').join('')
  let pin=pinHtml(null)
  let pinBar=pin?'<div class="pinBanner '+pin.status+'"><b>도전 · '+pin.title+'</b><span>'+pin.current+' / '+pin.goal+(pin.note?' · '+pin.note:'')+'</span></div>':''
- root.innerHTML='<section class="stall"><div class="shopbar">'+round('leave','home','저장 후 탈 선택')+title('장터 상점')+btn('build',ico('stat')+'능력치','wood')+'</div>'+
+ root.innerHTML='<section class="stall"><div class="shopbar">'+round('leave','home','저장 후 탈 선택')+title('장터 상점')+'<div class="shopBtns">'+btn('dualSets','계열찾기','wood')+btn('build',ico('stat')+'능력치','wood')+'</div></div>'+
  '<div class="ledger"><div><b>'+r.wave+' 마당 완수</b><small>처치 '+r.roundKills+'  ·  수입 '+r.roundGold+'냥</small></div><div class="wallet"><span>'+ico('heart')+Math.ceil(r.p.hp)+' / '+r.s.hp+'</span>'+cash(r.money)+'</div></div>'+
  pinBar+
  (r.id===11?'<small class="hpNotice">무당탈은 구매 시 최대 체력을 바칩니다</small>':'')+
@@ -490,11 +490,51 @@ function stats(){
  '<div class="tabs">'+btn('build','능력치','on')+btn('bag','보관함')+btn('sets','계열 효과')+'</div>'+
  '<div class="statGrid">'+Object.keys(TP.labels).map(k=>'<div>'+TP.labels[k]+'<b>'+ +r.s[k].toFixed(2)+(TP.numeric.includes(k)?'':'%')+'</b></div>').join('')+'</div><small>전투 중 상황에 따라 잠시 바뀌는 효과는 제외한 수치입니다.</small>','long',paused?'pauseBack':'close')
 }
+function dualSets(sel='dual'){
+ const r=game.r
+ const counts=r?r.set:F.map(()=>0)
+ const ownedIds=new Set(r?r.arms.map(a=>a.id):[])
+ const road=window.TalRoad
+ const s11=road?road.ensure(game.b):null
+ const chips=[{k:'dual',l:'이중계열'},{k:'all',l:'전체'}].concat(F.map(f=>({k:'f'+f.id,l:f.name+(counts[f.id]?' ×'+counts[f.id]:'')})))
+ const fObj=sel.startsWith('f')?F[+sel.slice(1)]:null
+ const list=W.filter(w=>{
+  const ts=w.tags&&w.tags.length?w.tags:[w.f]
+  if(sel==='dual')return ts.length>1
+  if(sel==='all')return true
+  return ts.includes(fObj.id)
+ }).sort((a,b)=>{
+  const ad=(a.tags&&a.tags.length>1)?1:0,bd=(b.tags&&b.tags.length>1)?1:0
+  if(ad!==bd)return bd-ad
+  const ao=ownedIds.has(a.id)?1:0,bo=ownedIds.has(b.id)?1:0
+  if(ao!==bo)return bo-ao
+  const au=s11&&!s11.weapons.includes(a.id)?1:0,bu=s11&&!s11.weapons.includes(b.id)?1:0
+  return au-bu||a.id-b.id
+ })
+ const bonusHtml=fObj?'<div class="dsBonus"><b>'+fObj.name+' 효과 · 현재 '+counts[fObj.id]+'개</b><p>'+fObj.sets.map((st,idx)=>'<span class="'+(Math.min(6,counts[fObj.id])===idx+2?'on':'')+'">'+(idx+2)+'개 '+desc(st)+'</span>').join(' · ')+'</p></div>':'<p class="dsSub">이중계열 무기는 두 계열에 각각 1개로 들어가요. 위에서 계열을 눌러 조합할 무기를 찾아보세요.</p>'
+ const rows=list.map(w=>{
+  const ts=w.tags&&w.tags.length?w.tags:[w.f]
+  const unlocked=!s11||s11.weapons.includes(w.id)
+  const owned=ownedIds.has(w.id)
+  const tagChips=ts.map(fid=>'<em class="dsTag'+(fObj&&fObj.id===fid?' hi':'')+'">'+F[fid].name+'</em>').join('')
+  const job=road&&road.byKey['w'+w.id]
+  const pinned=s11&&s11.missions12&&s11.missions12.pin===('w'+w.id)
+  const stateHtml=owned?'<span class="dsOwn">보유 중</span>':unlocked?'<span class="dsOpen">상점 등장</span>':'<span class="dsLock">'+(job?job.label:'잠김')+'</span>'
+  const pinHtml=(!unlocked&&job)?btn('dsPin w'+w.id+' '+sel,pinned?'목표 해제':'목표로 삼기','dsPin'+(pinned?' on':'')):''
+  return '<div class="dsRow'+(owned?' own':'')+(!unlocked?' lock':'')+'">'+art('arms',w.id)+
+   '<div class="dsInfo"><div class="dsHead"><b>'+w.name+'</b>'+rangeTag(w)+stateHtml+'</div>'+
+   '<div class="dsTags">'+tagChips+'<small>'+w.info+'</small></div>'+
+   (pinHtml?'<div class="dsFoot">'+pinHtml+'</div>':'')+'</div></div>'
+ }).join('')
+ windowBox('<h2>계열 · 이중계열 찾기</h2><div class="dsChips">'+
+  chips.map(c=>btn('dsTab '+c.k,c.l,sel===c.k?'on':'')).join('')+
+  '</div>'+bonusHtml+'<div class="dsList">'+rows+'</div>','long dualModal','close')
+}
 function inventory(sets){
  let r=game.r
  let list=sets?F.map(f=>'<div class="rule"><b>'+f.name+' · '+r.set[f.id]+'개</b><p>'+f.sets.map((s,i)=>'<span class="'+(Math.min(6,r.set[f.id])===i+2?'marked':'')+'">'+(i+2)+'개　'+desc(s)+'</span>').join('<br>')+'</p></div>').join(''):
  Object.keys(r.bag).map(k=>'<div class="entry">'+art('goods',+k)+'<div><b>'+I[k].name+' × '+r.bag[k]+'</b><p>'+desc(I[k].stats,r.bag[k]*(r.id===6?2:1))+'</p></div></div>').join('')||'<p>아직 물건이 없습니다.</p>'
- windowBox('<h2>'+(sets?'계열 효과':'내 보관함')+'</h2><div class="tabs">'+btn('build','능력치')+btn('bag','보관함',sets?'':'on')+btn('sets','계열 효과',sets?'on':'')+'</div>'+list,'long',paused?'pauseBack':'close')
+ windowBox('<h2>'+(sets?'계열 효과':'내 보관함')+'</h2><div class="tabs">'+btn('build','능력치')+btn('bag','보관함',sets?'':'on')+btn('sets','계열 효과',sets?'on':'')+btn('dualSets','계열찾기')+'</div>'+list,'long',paused?'pauseBack':'close')
 }
 function book(){
  const b=game.b,cat={m:'탈',w:'무기',i:'물건',e:'요괴'},arr={m:M,w:W,i:I,e:E}[bookView],k=bookView
@@ -516,16 +556,16 @@ function record(i){
  windowBox('<div class="detail">'+art(({m:'m',e:'foes',i:'goods',w:'arms'})[k],i)+'<h2>'+a.name+'</h2>'+text+'</div>','','book')
 }
 function settings(){
- windowBox('<h2>설정</h2><p>탈판 · v1.4.2</p><div class="pauseList">'+
+ windowBox('<h2>설정</h2><p>탈판 · v1.4.3</p><div class="pauseList">'+
   ['bgm','sound','numbers','shake'].map((k,i)=>btn(k,['배경음','효과음','피해 숫자','화면 흔들림'][i]+'　'+(game.b[k]?'켜짐':'꺼짐'),'plain')).join('')+
   btn('tutReplay','초보 길잡이 다시 켜기','plain')+
-  btn('reload','최신 버전 새로받기 (v1.4.2)','plain')+
+  btn('reload','최신 버전 새로받기 (v1.4.3)','plain')+
   btn('close','닫기','primary')+'</div>','paused','close')
 }
 function pause(){
  paused=true;resetInput();save()
  windowBox('<h2>잠시 쉬어가기</h2><p>'+game.r.wave+'마당 · '+M[game.r.id].name+'</p><div class="pauseList">'+btn('continue','계속하기','primary')+btn('build',ico('stat')+'능력치와 보관함','wood')+
-  ['bgm','sound','numbers','shake'].map((k,i)=>btn(k,['배경음','효과음','피해 숫자','화면 흔들림'][i]+'　'+(game.b[k]?'켜짐':'꺼짐'),'plain')).join('')+btn('reload','최신 버전 새로받기 (v1.4.2)','plain')+btn('leave','저장 후 탈 선택','wood')+'</div>','paused','continue')
+  ['bgm','sound','numbers','shake'].map((k,i)=>btn(k,['배경음','효과음','피해 숫자','화면 흔들림'][i]+'　'+(game.b[k]?'켜짐':'꺼짐'),'plain')).join('')+btn('reload','최신 버전 새로받기 (v1.4.3)','plain')+btn('leave','저장 후 탈 선택','wood')+'</div>','paused','continue')
 }
 function guide(){
  windowBox('<h2>놀이 방법</h2><div class="rules">'+[
@@ -544,7 +584,7 @@ function home(){
 }
 function movePage(i){tab=(i+5)%5;selected=tab*6;select()}
 function go(cmd){
- let [key,x]=cmd.split(' '),i=+x,r=game.r
+ let [key,x,y]=cmd.split(' '),i=+x,r=game.r
  audioOn();play('tap')
  switch(key){
  case 'page':movePage(i);break
@@ -557,6 +597,9 @@ function go(cmd){
  case 'bgm':game.b.bgm=!game.b.bgm;save();bgmSync();if(paused)pause();else if(!layer.hidden&&layer.querySelector('h2')?.textContent==='설정')settings();else select();break
  case 'sound':case 'shake':case 'numbers':game.b[key]=!game.b[key];save();if(paused)pause();else if(!layer.hidden&&layer.querySelector('h2')?.textContent==='설정')settings();else select();break
  case 'settings':settings();break
+ case 'dualSets':dualSets('dual');break
+ case 'dsTab':dualSets(x);break
+ case 'dsPin':{const road=window.TalRoad;if(road){const s11=road.ensure(game.b);const id=x,cur=s11.missions12.pin;s11.missions12.pin=cur===id?'':id;save();dualSets(y||'dual')}}break
  case 'close':close();break
  case 'guide':guide();break
  case 'tutReplay':Tutorial.replay();if(!layer.hidden)close();select();toast('다음 판부터 초보 길잡이가 켜져요');break
