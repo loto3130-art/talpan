@@ -27,7 +27,7 @@ class Game{
   Object.assign(s,{hp:Math.round(64*m.hpRate)-r.sacrifice,regen:.72,crit:5,power:80,magnet:145})
   add(s,m.stats);add(s,r.bonus);add(s,r.drink);add(s,r.train,r.id===6?2:1)
   for(let key in r.bag)add(s,I[key].stats,r.bag[key]*(r.id===6?2:1))
-  r.set=F.map(f=>r.arms.filter(a=>W[a.id].f===f.id).length)
+  r.set=F.map(f=>r.arms.filter(a=>W[a.id].tags.includes(f.id)).length)
   for(let f of F)if(r.set[f.id]>=2)add(s,f.sets[Math.min(6,r.set[f.id])-2])
   switch(r.id){
    case 0:s.regen*=.5;break
@@ -130,8 +130,8 @@ class Game{
     let match=r.arms.filter(a=>a.t<3),same=this.pick(match)
     if(same&&(r.id===6||i===0&&this.rand()<.49)){w=W[same.id];t=same.t}
     else{
-     let group=W.filter(a=>r.id!==1||a.melee)
-     let preferred=group.filter(a=>r.set[a.f]>0)
+     let group=W.filter(a=>(r.id!==1||a.melee)&&this.b.road11.weapons.includes(a.id))
+     let preferred=group.filter(a=>a.tags.some(f=>r.set[f]>0))
      w=this.pick(preferred.length&&this.rand()<.36?preferred:group)
     }
    }else{
@@ -281,7 +281,7 @@ class Game{
    let budget=Math.max(0,soft-e.spent);e.spent+=val
    if(val>budget)val=budget+Math.min(soft*.022,(val-budget)*.08)
   }
-  val=Math.max(1,Math.round(val));e.hp-=val;e.flash=.088
+  val=Math.max(1,Math.round(val));e.hp-=val;if(crit&&D.crit11)D.crit11(this,e);e.flash=.088
   if(!dot){
    let a=ang(source,e),v=154*strength*pct(s.knock)*(fx==='push'?2.3:1)*(e.id>=26||e.id===10||e.id===21?0:e.id>=20?.28:1)
    e.kx+=Math.cos(a)*v;e.ky+=Math.sin(a)*v

@@ -394,6 +394,15 @@ function loop(t){
  }
  requestAnimationFrame(loop)
 }
+ // TALPAN 1.1 · 기본 화면과 전투 효과는 원래 함수를 호출한다.
+ ;({art,select,movePage,formatItem,go,book,record,infoCard,shop,inventory,reward,ending}=TalUI11({
+   game,stage,art,select,movePage,formatItem,go,book,record,infoCard,shop,inventory,reward,ending,
+   state:()=>({selected,risk,tab,bookView,page,temp}),
+   context:()=>gateDone&&bgm.ready&&!bgm.hidden?audio:null,
+   flip:(i,id)=>{tab=i;selected=id;select()},
+   changed:r=>{game.r=null;temp=r;selected=r?.id??0;tab=selected/6|0;risk=r?.risk??0;page=0;bookView="m";close();select()},
+   save
+ }))
 Tutorial.init({toast});screen()
 stage.images.then(()=>{document.documentElement.dataset.ready='yes';requestAnimationFrame(loop)})
 })()
