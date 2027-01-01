@@ -124,7 +124,8 @@ function TalUI11(api){
   if(req&&!have(b,req)&&line)line.title=progress(req)
   const start=q('[data-go="start"]')
   if(start&&risk>maxRisk(s)){start.disabled=true;start.textContent='위험도 잠김'}
-  if(q('.ver'))q('.ver').textContent='TALPAN   v1.4'
+  if(q('.ver'))q('.ver').textContent='TALPAN   v1.4.2'
+  refreshQuestHud()
  }
  function movePage(i){
   const n=sheetCount(),index=(i+n)%n
@@ -190,9 +191,9 @@ function TalUI11(api){
     }
     if(key.startsWith('pin12-')){
      const id=key.slice(6),z=byKey[id],m=s.missions12
-     if(z?.mission&&openJob(z)&&!have(b,z)){
+     if(z&&openJob(z)&&!have(b,z)){
       m.pin=m.pin===id?'':id
-      api.save();journey('missions')
+      api.save();journey(journeyTab);refreshQuestHud()
       q('[data-quest="'+id+'"] button',box)?.focus({preventScroll:true})
      }
      return
@@ -208,8 +209,8 @@ function TalUI11(api){
   const head='<header>'+rb('close','×','exit11')+'<h2>탈판 두루마리</h2><p>보상 '+jobs.filter(z=>have(b,z)).length+' / '+jobs.length+'　·　도장 '+stamps({stamps:bits})+' / '+masks.length*6+'</p><div class="tab11">'+
    [['paths','해금 길'],['missions','도전 미션'],['stamp','완주 도장'],['sets','이중 계열']].map(([k,l])=>rb(k,l,k===tab?'on':'')).join('')+'</div></header>'
   const card=z=>{
-   const open=have(b,z)
-   return '<div class="task11 '+(open?'done':'')+'">'+art(family[z.type],z.id)+'<div><b>'+pretty(z)+'</b><p>'+z.label+'</p><small>'+(z.obj.trick|| (z.type==='w'?tagName(z.obj):z.type==='m'?z.obj.title:D.desc(z.obj.stats)))+'</small><strong>'+progress(z)+'</strong></div></div>'
+   const open=have(b,z),focus=s.missions12.pin===z.key
+   return '<div class="task11 '+(open?'done':'')+(focus?' focus12':'')+'" data-quest="'+z.key+'">'+art(family[z.type],z.id)+'<div><b>'+pretty(z)+'</b><p>'+z.label+'</p><small>'+(z.obj.trick|| (z.type==='w'?tagName(z.obj):z.type==='m'?z.obj.title:D.desc(z.obj.stats)))+'</small><div class="taskFoot14"><strong>'+progress(z)+'</strong>'+(open?'':rb('pin12-'+z.key,focus?'목표 해제':'목표로 삼기','pinBtn14'+(focus?' chosen12':'')))+'</div></div></div>'
   }
   let body=''
   if(tab==='missions')body=board12(jobs,rb)
@@ -317,5 +318,51 @@ function TalUI11(api){
   const next=todo.find(z=>z.src===r.id)||todo.find(z=>lane.includes(z.src))||todo[0]
   if(next)q('.result .actions')?.insertAdjacentHTML('beforebegin','<small class="next11">다음 목표　'+next.label+' → '+next.obj.name+'</small>')
  }
+ let questFold=false
+ function pinInfo(run){
+  const key=s.missions12&&s.missions12.pin
+  if(!key||!byKey[key])return null
+  const z=byKey[key]
+  if(have(b,z))return {title:pretty(z),current:'완료',goal:'해금됨',pct:100,status:'done',note:'해금 완료'}
+  if(ready(s,z))return {title:pretty(z),current:'달성',goal:'대기',pct:100,status:'done',note:'판 종료 시 지급'}
+  if(z.mission){
+   const cur=s.missions12.progress[z.key]||0,goal=z.mission.goal||1
+   const pct=Math.max(0,Math.min(100,Math.floor(cur*100/goal)))
+   return {title:pretty(z),current:counted12(cur),goal:counted12(goal)+z.mission.unit,pct,status:cur>=goal?'done':'ok',note:z.mission.title}
+  }
+  const bestPrev=Math.max(...(s.steps[z.src]||[0]).slice(z.risk))
+  const curLive=(run&&run.id===z.src&&run.risk>=z.risk)?run.wave:0
+  const cur=Math.min(z.wave,Math.max(bestPrev,curLive))
+  const pct=Math.max(0,Math.min(100,Math.floor(cur*100/z.wave)))
+  return {title:pretty(z),current:cur,goal:z.wave+'마당',pct,status:cur>=z.wave?'done':'ok',note:z.label}
+ }
+ if(typeof window.__talpanPinStatus!=='function'){
+  window.__talpanPinStatus=(run)=>pinInfo(run)
+ }
+ function refreshQuestHud(){
+  const mode=document.body.dataset.mode
+  let el=q('#questHud14')
+  const info=pinInfo(g.r)
+  if(!info||mode!=='fight'){
+   if(el)el.remove()
+   return
+  }
+  if(!el){
+   el=document.createElement('button')
+   el.type='button';el.id='questHud14'
+   el.addEventListener('click',()=>{questFold=!questFold;refreshQuestHud()})
+   document.body.append(el)
+  }
+  el.className='questHud14 '+(info.status||'ok')+(questFold?' fold':'')
+  el.setAttribute('aria-label','해금 목표 '+(questFold?'펼치기':'접기'))
+  if(questFold){
+   el.innerHTML='<i>🎯</i><b>'+info.current+'/'+info.goal+'</b>'
+  }else{
+   el.innerHTML='<div class="qhTop"><i>🎯</i><b>'+info.title+'</b><span>'+info.current+' / '+info.goal+'</span></div>'+
+    '<div class="qhBar"><em style="width:'+(info.pct??0)+'%"></em></div>'+
+    (info.note?'<small>'+info.note+'</small>':'')
+  }
+ }
+ setInterval(refreshQuestHud,500)
  return {art,select,movePage,formatItem,go,book,record,infoCard,shop,inventory,reward,ending}
 }
