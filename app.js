@@ -1,0 +1,304 @@
+'use strict';
+(()=>{
+const $=id=>document.getElementById(id),root=$('ui'),layer=$('overlay'),canvas=$('yard')
+const {masks:M,weapons:W,goods:I,families:F,enemies:E,risks:R,tier,scale,desc,upgrades:U}=TP
+const shapes={
+ book:'M12 6C9 3 5 3 2 4v15c4-1 7-1 10 2 3-3 6-3 10-2V4c-3-1-7-1-10 2v15',
+ sound:'M3 9h4l5-5v16l-5-5H3z M16 8q4 4 0 8 M19 4q8 8 0 16',
+ mute:'M3 9h4l5-5v16l-5-5H3z M16 9l6 6m0-6-6 6',
+ help:'M9 8a3.3 3.3 0 1 1 5 3q-2 1.2-2 3 M12 17v.4 M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0',
+ pause:'M8 5v14 M16 5v14',left:'M15 5l-7 7 7 7',right:'M9 5l7 7-7 7',next:'M5 5l7 7-7 7 M13 5l7 7-7 7',
+ cross:'M5 5l14 14M5 19 19 5',ok:'M4 12l5 5 11-11',
+ lock:'M5 10h14v11H5z M8 10V7a4 4 0 1 1 8 0v3 M12 14v3',
+ open:'M5 10h14v11H5z M8 10V7a4 4 0 1 1 8 0 M12 14v3',
+ roll:'M4 11a8 8 0 0 1 14-5l2 3 M20 4v5h-5 M20 13a8 8 0 0 1-14 5l-2-3 M4 20v-5h5',
+ stat:'M5 20v-8m7 8V4m7 16V8',plus:'M12 5v14M5 12h14',minus:'M5 12h14',
+ home:'M2 11l10-8 10 8 M5 9v12h14V9 M10 21v-7h4v7',sword:'M3 21l6-6 M4 12l8 8 M8 14L18 3h4v4L11 17',
+ heart:'M12 21C10 19 2 14 2 8 2 2 9 1 12 6 15 1 22 2 22 8c0 6-8 11-10 13Z',
+}
+function ico(key){return '<svg class="ico '+key+'" viewBox="0 0 24 24" aria-hidden="true"><path d="'+shapes[key]+'"/></svg>'}
+function art(name,id){
+ if(name==='m'){name=id<6?'original':'masks';if(id>=6)id-=6}
+ const [n,m]={original:[3,2],masks:[6,4],foes:[6,5],arms:[8,6],goods:[10,10]}[name]
+ return '<i aria-hidden="true" class="art '+name+'" style="background-size:'+100*n+'% '+100*m+'%;background-position:'+((id%n)*100/(n-1))+'% '+(Math.floor(id/n)*100/(m-1))+'%"></i>'
+}
+const coin=art('foes',28),btn=(key,txt,cl='',label='',disabled=false)=>'<button type="button" class="'+cl+'" data-go="'+key+'" '+(label?'aria-label="'+label+'" title="'+label+'"':'')+(disabled?' disabled':'')+'>'+txt+'</button>'
+const round=(key,icon,label,cl='')=>btn(key,ico(icon),'round '+cl,label)
+const title=(s,small='')=>'<div class="ribbon"><span>'+s+'</span>'+(small?'<small>'+small+'</small>':'')+'</div>'
+const ornate='<i class="orn"></i><i class="orn tr"></i><i class="orn bl"></i><i class="orn br"></i>'
+const pad=v=>String(v).padStart(2,'0')
+const enumN=(n,cb)=>Array.from({length:n},(_,i)=>cb(i)).join('')
+let audio,bus,times={},paused=false,active=false,selected=0,risk=0,tab=0,bookView='m',page=0,stick=null,keys={},previous=0,acc=0,lastSave=0,temp=null,toastTimer,storageError=false
+const sound={
+ tap:[540,320,.055,.08],buy:[770,1340,.115,.09],hurt:[146,39,.21,.17],coin:[1280,1880,.065,.04],pop:[275,65,.09,.05],swipe:[420,77,.13,.055],fire:[660,222,.058,.031],level:[464,1530,.24,.08],begin:[170,42,.22,.13],chime:[980,1390,.17,.09],unlock:[390,1120,.22,.08],end:[236,60,.46,.12]
+}
+function audioOn(){
+ try{if(!audio){audio=new (window.AudioContext||window.webkitAudioContext)();bus=audio.createGain();bus.gain.value=.65;bus.connect(audio.destination)}
+ if(audio.state==='suspended')audio.resume().catch(()=>{})}catch{}
+}
+function play(id){
+ if(!game.b.sound||!audio||audio.state!=='running'||!sound[id])return
+ let now=audio.currentTime;if(now-(times[id]??-2)<.066)return;times[id]=now
+ let [a,b,t,v]=sound[id],o=audio.createOscillator(),env=audio.createGain()
+ o.type=['swipe','hurt','fire'].includes(id)?'triangle':'sine'
+ o.frequency.setValueAtTime(a,now);o.frequency.exponentialRampToValueAtTime(b,now+t)
+ env.gain.setValueAtTime(.0001,now);env.gain.exponentialRampToValueAtTime(v,now+.005);env.gain.exponentialRampToValueAtTime(.0001,now+t)
+ o.connect(env);env.connect(bus);o.start(now);o.stop(now+t+.01)
+}
+function read(key){try{return JSON.parse(localStorage.getItem('talpan1.'+key))}catch{return null}}
+function save(){
+ let r=game.r
+ if(r&&['win','loss'].includes(r.mode))temp=null
+ else if(r)temp=r
+ try{localStorage.setItem('talpan1.book',JSON.stringify(game.b))
+ if(temp)localStorage.setItem('talpan1.run',JSON.stringify(temp));else localStorage.removeItem('talpan1.run')}
+ catch{if(!storageError){storageError=true;toast('저장 공간을 사용할 수 없습니다')}}
+}
+function toast(txt){clearTimeout(toastTimer);$('toast').textContent=txt;$('toast').classList.add('show');toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2150)}
+function signal(id,arg){
+ if(id==='begin'||id==='screen'||id==='end'){save();screen()}
+ if(id==='unlock')toast(arg+' 해금!')
+ play(id)
+}
+const game=new Talpan({...Talpan.meta(),...read('book')},signal),stage=new Stage(canvas,game)
+temp=read('run');if(temp){selected=temp.id;tab=selected/6|0;risk=temp.risk}
+function start(){active=true;paused=false;close();game.start(selected,risk)}
+function sign(good,txt){return '<div class="trait '+(good?'pro':'con')+'">'+ico(good?'plus':'minus')+'<span>'+txt+'</span></div>'}
+function traits(m){return sign(true,m.good)+sign(true,m.skill)+sign(false,m.bad)}
+function select(){
+ let b=game.b,m=M[selected],opened=b.masks.includes(selected)
+ const cards=M.slice(tab*6,tab*6+6).map(a=>{
+  let ok=b.masks.includes(a.id),on=selected===a.id
+  return btn('mask '+a.id,ornate+'<div class="portrait">'+art('m',a.id)+'</div><b>'+a.name+'</b>'+(on||!ok?'<em>'+ico(ok?'ok':'lock')+'</em>':''),'mask '+(on?'chosen ':'')+(ok?'':'sealed'),a.name+(ok?'':' · '+a.unlock[0]))
+ }).join('')
+ root.innerHTML='<section class="selection"><div class="nav">'+btn('book',ico('book')+'도감','wood')+round('guide','help','놀이 방법')+round('sound',b.sound?'sound':'mute','효과음 켜기 또는 끄기')+'</div>'+
+ '<div class="menu"><div class="brand"><img alt="탈판" src="art/logo.webp"><div class="latin">TALPAN</div></div>'+
+ title('탈 고르기',''+b.masks.length+' / 30')+
+ '<div class="carousel">'+round('prev','left','이전 탈')+'<div class="deck" id="deck">'+cards+'</div>'+round('next','right','다음 탈')+'</div>'+
+ '<div class="pages">'+round('prev','left','이전 탈','phone')+enumN(5,i=>btn('page '+i,'<i></i>',i===tab?'on':'',(i+1)+'쪽'))+round('next','right','다음 탈','phone')+'</div>'+
+ '<div class="scroll bio"><div class="role"><span>'+m.title+'</span><h2>'+m.name+'</h2><div class="starters">'+(m.start.map(id=>'<span title="'+W[id].name+'">'+art('arms',id)+'</span>').join('')||'맨몸 전투')+'</div></div>'+
+ '<div class="traits">'+traits(m)+(opened?'':'<div class="condition">'+ico('lock')+m.unlock[0]+'</div>')+'</div></div>'+
+ '<div class="ready"><div class="danger">'+round('riskDown','left','위험도 낮추기')+btn('riskInfo','<small>위험도</small><b>'+risk+' · '+R[risk].name+'</b>','risk')+round('riskUp','right','위험도 높이기')+'</div>'+
+ btn('start',opened?'한판 시작 '+ico('next'):ico('lock')+' 미해금','primary big','',!opened)+'</div>'+
+ (temp?btn('resumeSave',ico('roll')+' '+M[temp.id].name+' · '+temp.wave+'마당 이어하기','resume wood'):'')+'</div><small class="ver">TALPAN &nbsp; v1.0</small></section>'
+}
+function progressHTML(m){if(!m.unlock)return '기본 탈';let [t,k,n]=m.unlock;return t+' ('+Math.min(n,game.b[k]||0)+'/'+n+')'}
+function belt(shop=false){
+ let r=game.r,max=M[r.id].slots
+ if(!max)return '<span class="lion">사자놀음 · 맨몸 전투</span>'
+ return '<div class="belt '+(max>6?'eight':'')+'">'+enumN(max,i=>{
+  let a=r.arms[i];if(!a)return '<span class="slot idle">'+ico('plus')+'</span>'
+  let inner=art('arms',a.id)+'<small>'+tier[a.t]+'</small>'+(shop&&game.twin(a,i)>=0?'<em>합성</em>':'')
+  let cls='slot tier'+a.t
+  return shop?btn('arm '+i,inner,cls,W[a.id].name+' '+tier[a.t]):'<span class="'+cls+'">'+inner+'</span>'
+ })+'</div>'
+}
+function hud(){
+ let r=game.r
+ root.innerHTML='<div class="hud"><div class="vital"><div class="miniFace">'+art('m',r.id)+'</div><div class="bars"><div class="bar red"><i id="hp"></i><b id="hpt"></b></div><div class="bar jade"><i id="xp"></i></div><span id="level"></span></div></div>'+
+ '<div class="time"><span>'+r.wave+' 마당 <small>/ 20</small></span><b id="sec"></b></div>'+
+ '<div class="bank"><div class="fund">'+coin+'<b id="cash"></b></div>'+round('pause','pause','잠시 멈춤')+'</div>'+
+ '<div id="boss" hidden><b></b><div class="bar red"><i></i></div></div><div id="prompt"></div>'+
+ '<div class="bottom">'+belt()+'</div><div class="score">'+ico('sword')+'<span id="kills"></span></div><div class="radar"><i id="pin"></i></div></div>'
+ updateHUD()
+}
+function updateHUD(){
+ let r=game.r,hp=Math.ceil(r.p.hp),s=r.s
+ if(!$('hp'))return
+ const set=(id,txt)=>{let el=$(id);if(el.textContent!==String(txt))el.textContent=txt}
+ set('hpt',hp+' / '+s.hp);set('level','Lv. '+r.lv+(r.ups?'  ◆ '+r.ups:''));set('sec',r.over?'격퇴!':pad(Math.floor(Math.ceil(r.left)/60))+':'+pad(Math.ceil(r.left)%60));set('cash',r.money);set('kills',r.kills)
+ $('hp').style.width=100*r.p.hp/s.hp+'%';$('xp').style.width=100*r.xp/r.need+'%'
+ $('pin').style.left=r.p.x/26+'%';$('pin').style.top=r.p.y/19.5+'%'
+ let boss=r.en.find(e=>e.id>=20&&!e.dead)
+ $('boss').hidden=!boss;if(boss){$('boss').firstChild.textContent=(boss.id>=26?'우두머리':'정예')+'  ·  '+E[boss.id].name;$('boss').querySelector('i').style.width=100*boss.hp/boss.max+'%'}
+ set('prompt',r.wave===1&&r.clock<3.6?(matchMedia('(pointer:coarse)').matches?'화면을 끌어 이동':'WASD · 방향키로 이동')+'   /   자동 공격':r.clock<4?r.tipsy:r.over?'우두머리를 쓰러뜨리세요':'')
+}
+function cash(x){return '<span class="cash">'+coin+x+'</span>'}
+function tierName(t){return '<span class="grade tier'+t+'">'+tier[t]+'</span>'}
+function windowBox(body,cls='',back='close'){
+ layer.hidden=false
+ layer.innerHTML='<section class="paper pop '+cls+'">'+(back?round(back,'cross','닫기','x'):'')+body+'</section>'
+}
+function close(){layer.hidden=true;layer.innerHTML=''}
+function screen(){
+ let r=game.r,phase=active?r?.mode:'menu'
+ root.className=phase;document.body.dataset.mode=phase;root.scrollTop=0;close();resetInput()
+ if(phase==='fight'){hud();stage.draw(null)}
+ else if(phase==='shop')shop()
+ else if(phase==='level'||phase==='chest')reward()
+ else if(phase==='win'||phase==='loss')ending()
+ else select()
+}
+
+function weaponStats(w,t){
+ return '피해 '+Math.round(game.damage(w,t))+' · '+(w.cd*(1-t*.055)/Math.max(.3,1+game.r.s.haste/100)).toFixed(2)+'초'
+}
+function formatItem(it){
+ return desc(it.stats,game.r?.id===6?2:1)
+}
+function offer(o,i){
+ if(o.sold)return '<article class="offer sold"><div>판매 완료</div></article>'
+ let arm=o.type==='w',v=arm?W[o.id]:I[o.id],r=game.r,hp=r.id===11,reason=game.canBuy(o)
+ let full=arm&&r.arms.length>=M[r.id].slots&&game.twin(o)>=0
+ let text=arm?F[v.f].name+' · '+v.info:v.unique?'고유 · 1개 한정':'보유 '+(r.bag[o.id]||0)+' / '+v.limit
+ let price=hp?'<span class="cash">'+ico('heart')+game.price(o)+'</span>':cash(game.price(o))
+ return '<article class="paper offer tier'+o.t+(o.lock?' locked':'')+'">'+tierName(o.t)+round('lock '+i,o.lock?'lock':'open',o.lock?'잠금 해제':'다음 장터까지 잠금','padlock')+
+ btn('details '+i,art(arm?'arms':'goods',v.id)+'<h3>'+v.name+'</h3><span class="tag">'+text+'</span><div class="stats">'+(arm?weaponStats(v,o.t):formatItem(v))+'</div>','merch',v.name+' 자세히')+
+ btn('buy '+i,price+'<span>'+(reason|| (full?'합성 구매':'구매'))+'</span>','purchase '+(reason?'cant':''),v.name+' '+(reason||'구매'))+'</article>'
+}
+function shop(){
+ let r=game.r,m=M[r.id],free=game.rollCost()===0
+ let sets=r.set.map((n,i)=>n>=2?'<span>'+F[i].name+' ×'+n+'</span>':'').join('')
+ root.innerHTML='<section class="stall"><div class="shopbar">'+round('leave','home','저장 후 탈 선택')+title('장터 상점')+btn('build',ico('stat')+'능력치','wood')+'</div>'+
+ '<div class="ledger"><div><b>'+r.wave+' 마당 완수</b><small>처치 '+r.roundKills+'  ·  수입 '+r.roundGold+'냥</small></div><div class="wallet"><span>'+ico('heart')+Math.ceil(r.p.hp)+' / '+r.s.hp+'</span>'+cash(r.money)+'</div></div>'+
+ (r.id===11?'<small class="hpNotice">무당탈은 구매 시 최대 체력을 바칩니다</small>':'')+
+ '<div class="offers">'+r.offers.map(offer).join('')+'</div><div class="trade">'+btn('reroll',ico('roll')+'새로고침 '+(free?'무료':cash(game.rollCost())),'wood reroll')+'</div>'+
+ '<div class="scroll equip"><div class="equipHead"><b>'+m.name+' <small>Lv. '+r.lv+'</small></b><span>무기 '+r.arms.length+' / '+m.slots+'</span></div>'+belt(true)+
+ '<div class="equipFoot">'+btn('sets',sets||'계열 효과 보기','setTags')+btn('build','보관함 '+Object.values(r.bag).reduce((a,b)=>a+b,0)+' '+ico('right'),'inventory')+'</div></div>'+
+ '<div class="shopActions"><span>장착 무기를 눌러 합성·판매</span>'+btn('go', (r.wave+1)+' 마당 출발 '+ico('next'),'primary big')+'</div></section>'
+}
+function reward(){
+ let r=game.r,lv=r.mode==='level',ch=I[r.treasure?.id]
+ root.innerHTML='<section class="rewardBox">'+title(lv?'레벨 상승':'보물 상자')+'<div class="subtitle">'+r.wave+' 마당 완수 · '+(lv?'성장 카드 1개 선택 ('+r.ups+'회 남음)':'물건을 받거나 엽전으로 교환하세요')+'</div>'+
+ (lv?'<div class="choices">'+r.choices.map(({idx,t},i)=>{
+  let [name,k,,pic]=U[idx],v=game.upgradeValue(idx,t)*(r.id===6?2:1)
+  return btn('level '+i,tierName(t)+art('goods',pic)+'<h3>'+name+'</h3><strong>'+desc({[k]:v})+'</strong><small>현재 '+ +r.s[k].toFixed(2)+(TP.numeric.includes(k)?'':'%')+'</small>','paper choice tier'+t)
+ }).join('')+'</div>':'<div class="paper treasure tier'+ch.t+'">'+art('foes',29)+'<h2>'+tierName(ch.t)+' '+ch.name+'</h2>'+art('goods',ch.id)+'<p>'+formatItem(ch)+'</p><div class="actions">'+btn('trade','교환 '+cash(12+ch.t*8),'wood')+btn('accept','받기','primary')+'</div></div>')+
+ btn('build',ico('stat')+'내 능력치','wood')+'</section>'
+}
+function ending(){
+ let r=game.r,win=r.mode==='win'
+ root.innerHTML='<section class="result paper">'+title(win?'대단원':'판 종료')+art('m',r.id)+'<h2>'+(win?'스무 마당을 평정했습니다!':r.wave+'마당에서 쓰러졌습니다')+'</h2>'+
+ '<p>'+M[r.id].name+' · 위험도 '+r.risk+' · Lv. '+r.lv+'</p><div class="summary"><span>처치<b>'+r.kills+'</b></span><span>획득 엽전<b>'+r.earned+'</b></span><span>합성<b>'+r.merges+'</b></span></div>'+
+ (r.unlocked.length?'<p>새로 해금한 보상<br>'+r.unlocked.join(' · ')+'</p>':'')+'<div class="actions">'+btn('home','탈 고르기','wood')+btn('retry','다시 한판','primary')+'</div></section>'
+}
+function infoCard(o,index=-1,back='close'){
+ let isW=o.type==='w',w=isW?W[o.id]:I[o.id],r=game.r,f=F[w.f],equipped=index>=0
+ windowBox('<div class="detail tier'+o.t+'">'+art(isW?'arms':'goods',o.id)+'<h2>'+tierName(o.t)+' '+w.name+'</h2>'+
+ (isW?'<p>'+f.name+' · '+w.info+'</p><b>'+weaponStats(w,o.t)+' · 사거리 '+w.range+'</b><p>같은 계열 2개부터 '+desc(f.bonus)+'</p>':'<p>'+formatItem(w)+'</p><p>'+(w.unique?'고유 물건':'최대 '+w.limit+'개')+' · 현재 '+(r.bag[o.id]||0)+'개</p>')+
+ (equipped?'<div class="actions">'+btn('sell '+index,'판매 '+cash(game.resale(index)),'wood','',r.arms.length===1)+btn('merge '+index,'합성 '+(o.t===3?'완료':tier[o.t+1]),'primary','',game.twin(o,index)<0)+'</div><small>동일 무기·등급 두 개로 합성합니다. 마지막 무기는 판매할 수 없습니다.</small>':'')+'</div>','',back)
+}
+function stats(){
+ let r=game.r,m=M[r.id]
+ windowBox('<h2>'+m.name+' · Lv. '+r.lv+'</h2><p>'+r.wave+' 마당 / 위험도 '+r.risk+' · '+cash(r.money)+'</p><div class="traits">'+traits(m)+'</div>'+
+ '<div class="tabs">'+btn('build','능력치','on')+btn('bag','보관함')+btn('sets','계열 효과')+'</div>'+
+ '<div class="statGrid">'+Object.keys(TP.labels).map(k=>'<div>'+TP.labels[k]+'<b>'+ +r.s[k].toFixed(2)+(TP.numeric.includes(k)?'':'%')+'</b></div>').join('')+'</div><small>전투 중 상황에 따라 잠시 바뀌는 효과는 제외한 수치입니다.</small>','long',paused?'pauseBack':'close')
+}
+function inventory(sets){
+ let r=game.r
+ let list=sets?F.map(f=>'<div class="rule"><b>'+f.name+' · '+r.set[f.id]+'개</b><p>'+f.sets.map((s,i)=>'<span class="'+(Math.min(6,r.set[f.id])===i+2?'marked':'')+'">'+(i+2)+'개　'+desc(s)+'</span>').join('<br>')+'</p></div>').join(''):
+ Object.keys(r.bag).map(k=>'<div class="entry">'+art('goods',+k)+'<div><b>'+I[k].name+' × '+r.bag[k]+'</b><p>'+desc(I[k].stats,r.bag[k]*(r.id===6?2:1))+'</p></div></div>').join('')||'<p>아직 물건이 없습니다.</p>'
+ windowBox('<h2>'+(sets?'계열 효과':'내 보관함')+'</h2><div class="tabs">'+btn('build','능력치')+btn('bag','보관함',sets?'':'on')+btn('sets','계열 효과',sets?'on':'')+'</div>'+list,'long',paused?'pauseBack':'close')
+}
+function book(){
+ const b=game.b,cat={m:'탈',w:'무기',i:'물건',e:'요괴'},arr={m:M,w:W,i:I,e:E}[bookView],k=bookView
+ const n=Math.ceil(arr.length/12)
+ let body=arr.slice(page*12,page*12+12).map(a=>{
+  let open=k==='m'?b.masks.includes(a.id):k==='i'?b.items.includes(a.id):true
+  let found=k==='m'?open:b.seen[k].includes(a.id)
+  return btn('record '+a.id,art(({m:'m',e:'foes',i:'goods',w:'arms'})[k],a.id)+'<b>'+a.name+'</b>'+(!open?ico('lock'):found?'<em></em>':''),'rec '+(!open?'sealed':''))}).join('')
+ windowBox('<h2>탈판 도감</h2><p>최고 위험도 '+(b.best>=0?b.best:'미달성')+' · 누적 처치 '+b.kills+' · 승리 '+b.wins+'</p><div class="tabs">'+Object.keys(cat).map(v=>btn('cat '+v,cat[v]+' '+({m:b.masks.length,i:b.items.length}[v]??b.seen[v].length),k===v?'on':'')).join('')+'</div><div class="catalog">'+body+'</div><div class="actions">'+round('bookPrev','left','앞 쪽')+'<b>'+(page+1)+' / '+n+'</b>'+round('bookNext','right','다음 쪽')+'</div><small>옥색 점은 발견한 항목입니다. 그림을 눌러 정보를 확인하세요.</small>','album')
+}
+function record(i){
+ let k=bookView,a={m:M,w:W,i:I,e:E}[k][i]
+ let text={
+ m:()=>'<p>'+a.title+' · 무기 '+a.slots+'칸</p><div class="traits">'+traits(a)+'</div><p>시작 무기　'+(a.start.map(j=>W[j].name).join(' · ')||'없음')+'</p><b>'+progressHTML(a)+'</b>',
+ i:()=>'<p>'+tierName(a.t)+' '+(a.unique?'고유 물건':'보유 한도 '+a.limit+'개')+'</p><p>'+desc(a.stats)+'</p><b>'+(a.unlock?progressHTML(a):'기본 물건')+'</b>',
+ w:()=>'<p>'+F[a.f].name+' · '+a.info+'</p><p>기본 피해 '+a.dmg+' · 주기 '+a.cd+'초 · 거리 '+a.range+'</p>'+scale.map((s,j)=>tierName(j)+' '+Math.round(s*a.dmg)).join('　')+'<p>같은 계열 2개부터 '+desc(F[a.f].bonus)+'</p>',
+ e:()=>'<p>'+(i>=26?'우두머리':i>=20?'정예':'일반 요괴')+'</p><p>'+a.info+'</p><b>첫 등장 '+TP.waves.find(w=>w.pool.includes(i)||w.chief===i).n+'마당</b>'
+ }[k]()
+ windowBox('<div class="detail">'+art(({m:'m',e:'foes',i:'goods',w:'arms'})[k],i)+'<h2>'+a.name+'</h2>'+text+'</div>','','book')
+}
+function pause(){
+ paused=true;resetInput();save()
+ windowBox('<h2>잠시 쉬어가기</h2><p>'+game.r.wave+'마당 · '+M[game.r.id].name+'</p><div class="pauseList">'+btn('continue','계속하기','primary')+btn('build',ico('stat')+'능력치와 보관함','wood')+
+  ['sound','numbers','shake'].map((k,i)=>btn(k,['효과음','피해 숫자','화면 흔들림'][i]+'　'+(game.b[k]?'켜짐':'꺼짐'),'plain')).join('')+btn('leave','저장 후 탈 선택','wood')+'</div>','paused','continue')
+}
+function guide(){
+ windowBox('<h2>놀이 방법</h2><div class="rules">'+[
+ ['마당을 누비세요','화면 아무 곳이나 끌어 이동합니다. PC에서는 WASD 또는 방향키를 쓰세요. 무기는 자동으로 가장 가까운 적을 노립니다.'],
+ ['스무 마당을 버티세요','엽전을 주우면 돈과 경험치를 얻습니다. 마당이 끝날 때 남은 전리품도 자동으로 거둡니다. 10·20마당은 시간이 끝난 뒤에도 우두머리를 쓰러뜨려야 합니다.'],
+ ['나만의 조합을 만드세요','레벨이 오르면 마당이 끝난 뒤 카드 네 장 중 하나를 고릅니다. 같은 계열 무기 2~6개를 장착하면 보너스가 늘어납니다.'],
+ ['장터를 활용하세요','자물쇠를 걸면 새로고침과 다음 장터에서도 상품이 남습니다. 같은 무기와 등급 두 개는 장착 칸을 눌러 합성하세요. 빈 칸이 없으면 구매할 때 자동 합성됩니다.'],
+ ['이어하기','잠시 멈추려면 우측 위 버튼이나 Esc를 누르세요. 진행과 해금 기록은 현재 브라우저에 저장됩니다.']
+ ].map(([h,p])=>'<h3>'+h+'</h3><p>'+p+'</p>').join('')+'</div>','long')
+}
+
+function resetInput(){stick=null;keys={};acc=0}
+function home(){
+ save();paused=false;active=false;game.r=null;selected=temp?.id??selected;tab=Math.floor(selected/6);screen()
+}
+function movePage(i){tab=(i+5)%5;selected=tab*6;select()}
+function go(cmd){
+ let [key,x]=cmd.split(' '),i=+x,r=game.r
+ audioOn();play('tap')
+ switch(key){
+ case 'page':movePage(i);break
+ case 'prev':movePage(tab-1);break
+ case 'next':movePage(tab+1);break
+ case 'mask':selected=i;select();break
+ case 'riskUp':case 'riskDown':risk=(risk+(key==='riskUp'?1:5))%6;select();break
+ case 'riskInfo':windowBox('<h2>위험도 선택</h2><p>적 체력 · 공격력 · 수 · 속도 증가율</p>'+R.map((d,i)=>btn('difficulty '+i,i+' · '+d.name+'　'+[d.hp,d.hit,d.rate,d.speed].map(v=>Math.round((v-1)*100)+'%').join(' / '),'option '+(risk===i?'on':''))).join(''));break
+ case 'difficulty':risk=i;close();select();break
+ case 'sound':case 'shake':case 'numbers':game.b[key]=!game.b[key];save();if(paused)pause();else select();break
+ case 'guide':guide();break
+ case 'book':book();break
+ case 'record':record(i);break
+ case 'cat':bookView=x;page=0;book();break
+ case 'bookNext':case 'bookPrev':{let n=Math.ceil(({m:M,w:W,i:I,e:E})[bookView].length/12);page=(page+(key==='bookNext'?1:n-1))%n;book();break}
+ case 'close':close();break
+ case 'start':if(temp)windowBox('<h2>새 판을 벌일까요?</h2><p>현재 저장된 '+M[temp.id].name+' '+temp.wave+'마당 기록은 새 판으로 바뀝니다.</p><div class="actions">'+btn('close','취소','wood')+btn('new','새 판 시작','primary')+'</div>');else start();break
+ case 'new':case 'retry':start();break
+ case 'resumeSave':if(temp){active=true;paused=false;game.resume(temp);screen()}break
+ case 'pause':case 'pauseBack':pause();break
+ case 'continue':paused=false;close();previous=performance.now();break
+ case 'leave':case 'home':home();break
+ case 'build':stats();break
+ case 'bag':inventory(false);break
+ case 'sets':inventory(true);break
+ case 'level':game.chooseLevel(i);break
+ case 'accept':case 'trade':game.open(key==='accept');break
+ case 'details':infoCard(r.offers[i]);break
+ case 'arm':infoCard({...r.arms[i],type:'w'},i);break
+ case 'buy':if(game.buy(i)){play('buy');shop();save()}else toast(game.canBuy(r.offers[i]));break
+ case 'sell':case 'merge':if(game[key](i)){close();shop();save();play('buy')}break
+ case 'lock':game.lock(i);shop();save();break
+ case 'reroll':if(game.roll()){shop();save()}else toast(r.offers.every(o=>o.lock)?'잠금을 먼저 풀어 주세요':'엽전이 부족합니다');break
+ case 'go':game.next();break
+ }
+}
+document.addEventListener('click',ev=>{
+ let b=ev.target.closest('button[data-go]');if(b&&!b.disabled)go(b.dataset.go)
+ else if(ev.target===layer)go(layer.querySelector('.x')?.dataset.go||'close')
+})
+function fighting(){return active&&game.r?.mode==='fight'}
+addEventListener('keydown',ev=>{
+ if(ev.key==='Escape'&&!ev.repeat){if(!layer.hidden)go(layer.querySelector('.x')?.dataset.go||'close');else if(fighting())pause();return}
+ if(fighting()&&!paused){if(ev.code.startsWith('Arrow'))ev.preventDefault();keys[ev.code]=true}
+})
+addEventListener('keyup',ev=>delete keys[ev.code])
+function drag(e){if(stick&&stick.id===e.pointerId){let x=e.clientX-stick.x,y=e.clientY-stick.y,n=Math.max(48,Math.hypot(x,y));stick.dx=x/n;stick.dy=y/n}}
+canvas.addEventListener('pointerdown',e=>{
+ if(!fighting()||paused||stick)return
+ canvas.setPointerCapture(e.pointerId);stick={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0};audioOn()
+})
+canvas.addEventListener('pointermove',drag)
+for(let k of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(k,e=>{if(stick?.id===e.pointerId)stick=null})
+function idle(){if(fighting()&&!paused)pause();else save();resetInput()}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)idle()})
+addEventListener('pagehide',idle);addEventListener('blur',()=>{if(fighting())idle()})
+addEventListener('resize',()=>{stage.resize();if(fighting())stage.draw(null)})
+function loop(t){
+ let delta=Math.min(.12,Math.max(0,(t-previous)/1000));previous=t
+ if(fighting()&&!paused){
+  acc+=delta
+  const k=(a,b)=>keys[a]||keys[b]?1:0
+  let mx=stick?.dx??(k('KeyD','ArrowRight')-k('KeyA','ArrowLeft')),my=stick?.dy??(k('KeyS','ArrowDown')-k('KeyW','ArrowUp'))
+  while(acc>=1/60&&fighting()){acc-=1/60;game.step(1/60,mx,my)}
+  if(fighting()){stage.draw(stick);updateHUD();if(t-lastSave>2400){lastSave=t;save()}}
+ }
+ requestAnimationFrame(loop)
+}
+screen()
+stage.images.then(()=>{document.documentElement.dataset.ready='yes';requestAnimationFrame(loop)})
+})()
