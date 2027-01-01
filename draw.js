@@ -75,8 +75,9 @@ class Stage {
     c.lineTo(f.tx,f.ty);c.strokeStyle='#168981';c.lineWidth=7;c.stroke();c.lineWidth=3;c.strokeStyle='#fffbd0';c.stroke();break
    case 'slash':case 'spin':case 'stab':{
     let l=f.type==='spin'?6.28:f.type==='stab'?.41:2.84,a=f.a-l*.9+l*.38*t
-    this.arc(x,y,s*.99,a,l,36,'#ed711aaf');this.arc(x,y,s,a,l,27,'#fffed9');this.arc(x,y,s*.88,a-.19,l,12,'#ffe65c')
-    if(f.type==='stab'){c.translate(x,y);c.rotate(f.a);c.beginPath();c.moveTo(0,-6);c.lineTo(s*1.08,0);c.lineTo(0,6);c.fillStyle='#fffbc2';c.fill()}
+    const col=f.color||'#ed711a'
+    this.arc(x,y,s*.99,a,l,28,col+'99');this.arc(x,y,s,a,l,18,'#fffef0');this.arc(x,y,s*.88,a-.16,l,8,col)
+    if(f.type==='stab'){c.translate(x,y);c.rotate(f.a);c.beginPath();c.moveTo(0,-5);c.lineTo(s*1.08,0);c.lineTo(0,5);c.fillStyle='#fffbe2';c.fill()}
     break}
    default:
     this.disc(x,y,r,r,null,'#fff8bd',6);this.disc(x,y,r*.96,r*.96,null,f.color,4)
@@ -201,10 +202,38 @@ class Stage {
    if(w.t>0)this.disc(u,v,21,21,null,['','#159976','#4179c6','#d97916'][w.t],2)
    this.sprite('arms',w.id,u,v,43+pr*5,melee?(pr?ang+.78-pr*.94:Math.sin(t*4+i)*.12):Math.sin(t*3+i)*.1+pr*.24)
    if(pr>.05){
-    c.save();c.globalAlpha=Math.min(1,pr*1.25)
-    const sx=u+Math.cos(ang)*(melee?23:15),sy=v+Math.sin(ang)*(melee?23:15)
-    this.disc(sx,sy,4+pr*5,4+pr*5,'#fff6c9')
-    this.star(sx+Math.cos(ang+.9)*8,sy+Math.sin(ang+.9)*8,7+pr*5,t*2+i)
+    const wd=TP.weapons[w.id],fam=wd.f,isPeach=wd.name&&wd.name.includes('복숭아')
+    const sx=u+Math.cos(ang)*(melee?24:16),sy=v+Math.sin(ang)*(melee?24:16)
+    c.save();c.globalAlpha=Math.min(.92,pr*1.15)
+    if(isPeach){
+     // 복숭아나무가지: 맑은 분홍 꽃잎 2장 + 은은한 홍매 호
+     this.arc(u,v,30+pr*10,ang-.7,1.4,5,'rgba(244,132,162,0.75)')
+     for(let k=0;k<2;k++){
+      const pa=ang+(k===0?-.32:.36),pd=20+pr*(20+k*7)
+      c.save();c.translate(u+Math.cos(pa)*pd,v+Math.sin(pa)*pd);c.rotate(pa+t*3+k)
+      c.fillStyle=k===0?'#ffb7cc':'#f4729b';c.beginPath();c.ellipse(0,0,6.5,3.6,0,0,Math.PI*2);c.fill();c.restore()
+     }
+    }else if(fam===3){
+     // 풍물: 단정한 금빛·비취 음파 링 1겹
+     this.disc(sx,sy,10+pr*20,10+pr*20,null,'rgba(245,196,72,0.82)',2.6)
+     this.disc(sx,sy,5+pr*10,5+pr*10,null,'rgba(45,190,165,0.6)',1.8)
+    }else if(fam===2){
+     // 신기: 보라·옥빛 부적 잔광 + 마름모 한 점
+     this.arc(u,v,28+pr*8,ang-.55,1.1,4.5,'rgba(162,102,226,0.72)')
+     this.star(sx,sy,7+pr*5,ang,'#d8b4fe',4)
+    }else if(fam===4){
+     // 도구: 황토·먹빛 절제된 십자 섬광
+     this.star(sx,sy,6+pr*6,0,'#f5c45a',4)
+     this.disc(sx,sy,3+pr*3,3+pr*3,'#fff3cc')
+    }else if(!melee){
+     // 일반 원거리: 얇고 날렵한 청록 바람 선
+     c.strokeStyle='rgba(86,214,204,0.82)';c.lineWidth=2.6;c.lineCap='round'
+     c.beginPath();c.moveTo(u+Math.cos(ang)*8,v+Math.sin(ang)*8);c.lineTo(sx+Math.cos(ang)*(10+pr*8),sy+Math.sin(ang)*(10+pr*8));c.stroke()
+    }else{
+     // 일반 근접(병장기): 날렵한 백은·주홍 초승달 호
+     this.arc(u,v,30+pr*9,ang-.65,1.3,5,'rgba(255,244,204,0.85)')
+     this.arc(u,v,27+pr*9,ang-.5,1.0,2.5,'rgba(232,104,54,0.65)')
+    }
     c.restore()
    }
   }
