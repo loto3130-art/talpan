@@ -1,9 +1,9 @@
 'use strict';
 class Stage {
  constructor(canvas,game){
-  this.el=canvas;this.ctx=canvas.getContext('2d',{alpha:false});this.g=game;this.tex={}
+  this.el=canvas;this.ctx=canvas.getContext('2d',{alpha:false});this.g=game;this.tex={};this.glowTex=new Map()
   this.images=Promise.all(Object.entries({yard:1,original:3,masks:6,foes:6,arms:8,goods:10}).map(async ([name,cols])=>{
-   let im=new Image();im.src='art/'+name+'.webp';await im.decode()
+   let im=new Image();im.src='art/'+name+'.webp'+(name==='original'?'?v=1.0.5':'');await im.decode()
    this.tex[name]={im,cols,k:im.width/cols}
   }));this.resize()
  }
@@ -25,8 +25,14 @@ class Stage {
   if(color){c.fillStyle=color;c.fill()}if(border){c.lineWidth=l;c.strokeStyle=border;c.stroke()}
  }
  glow(x,y,rad,color){
-  let c=this.ctx,g=c.createRadialGradient(x,y,0,x,y,rad);g.addColorStop(0,color);g.addColorStop(1,color.slice(0,7)+'00')
-  c.fillStyle=g;c.fillRect(x-rad,y-rad,rad*2,rad*2)
+  // 매 프레임 그라디언트를 새로 만들지 않고 색상별 256px 도장을 한 번만 그려 재사용한다.
+  let t=this.glowTex.get(color)
+  if(!t){
+   const S=256;t=document.createElement('canvas');t.width=t.height=S
+   const g=t.getContext('2d'),rg=g.createRadialGradient(S/2,S/2,0,S/2,S/2,S/2);rg.addColorStop(0,color);rg.addColorStop(1,color.slice(0,7)+'00')
+   g.fillStyle=rg;g.fillRect(0,0,S,S);this.glowTex.set(color,t)
+  }
+  this.ctx.drawImage(t,x-rad,y-rad,rad*2,rad*2)
  }
  star(x,y,sz,a=0,col='#fffad5',n=4){
   const c=this.ctx;c.save();c.translate(x,y);c.rotate(a);c.beginPath()

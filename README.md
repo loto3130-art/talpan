@@ -1,4 +1,4 @@
-# 탈판 · TALPAN v1.0
+# 탈판 · TALPAN v1.0.5
 
 밝은 민화풍의 장터에서 서른 가지 탈로 스무 마당에 도전하는 1인용 생존 액션 게임입니다.
 
@@ -33,6 +33,7 @@
 | engine.js | 전투, 해금, 경제와 보상 규칙 |
 | draw.js | 카메라와 스프라이트 렌더링 |
 | art/ | 원화와 투명 WebP 시트 |
+| manifest.webmanifest, apple-touch-icon.png, icon-192.png, icon-512.png, favicon.png | 홈 화면에 추가했을 때 쓰는 앱 이름·아이콘·색 |
 | fonts/ | 포함 문자만 추린 Noto Sans CJK KR 및 Noto Serif CJK KR과 OFL 라이선스 |
 | qa/ | 자동 검사 코드와 결과. 실행 중에는 불러오지 않음 |
 
