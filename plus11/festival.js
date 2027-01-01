@@ -11,8 +11,9 @@ function TalFestival11(api,art,onReset){
    for(const name of txt.split(/\s+/))if(/^mask-\d+(?:-[a-z0-9]+)?\.mp3$/.test(name))files.add(name)
   }).catch(()=>{})
  const allowed=()=>b.sound&&b.bgm&&!document.hidden&&api.context()?.state==='running'
+ function duck(on){try{window.__talpanVoiceDuck?.(!!on)}catch{}}
  function stop(){
-  serial++;try{if(source?.stop)source.stop();else source?.pause()}catch{}source=null
+  serial++;try{if(source?.stop)source.stop();else source?.pause()}catch{}source=null;duck(false)
  }
  function hide(){clearTimeout(timer);document.getElementById('say11')?.remove()}
  function silence(){hide();stop()}
@@ -29,7 +30,10 @@ function TalFestival11(api,art,onReset){
   const ctx=api.context(),token=serial,url='audio/voice/'+file
   try{
    if(location.protocol==='file:'){
-    source=new Audio(url);source.volume=.83;await source.play();return
+    const a=source=new Audio(url);a.volume=.83
+    a.onended=()=>{if(source===a){source=null;duck(false)}}
+    a.onerror=()=>{if(source===a){source=null;duck(false)}}
+    duck(true);await a.play();return
    }
    let clip=cache.get(file)
    if(!clip){
@@ -43,9 +47,9 @@ function TalFestival11(api,art,onReset){
    if(token!==serial||!allowed())return
    const channel=ctx.createGain(),a=source=ctx.createBufferSource()
    a.buffer=clip;channel.gain.value=.83;a.connect(channel);channel.connect(ctx.destination)
-   a.onended=()=>{a.disconnect();channel.disconnect();if(source===a)source=null}
-   a.start()
-  }catch{}
+   a.onended=()=>{a.disconnect();channel.disconnect();if(source===a){source=null;duck(false)}}
+   duck(true);a.start()
+  }catch{duck(false)}
  }
  function say(id,event){
   const line=TalLines11[id]
