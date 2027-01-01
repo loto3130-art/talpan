@@ -257,10 +257,21 @@ function ending(){
  (r.unlocked.length?'<p>새로 해금한 보상<br>'+r.unlocked.join(' · ')+'</p>':'')+'<div class="actions">'+btn('home','탈 고르기','wood')+btn('retry','다시 한판','primary')+'</div></section>'
 }
 function infoCard(o,index=-1,back='close'){
- let isW=o.type==='w',w=isW?W[o.id]:I[o.id],r=game.r,f=F[w.f],equipped=index>=0
+ let isW=o.type==='w',w=isW?W[o.id]:I[o.id],r=game.r,f=F[w.f],equipped=index>=0,max=isW&&o.t===3
+ let actions=''
+ if(equipped){
+  const last=r.arms.length===1
+  if(max){
+   // Ⅳ등급은 더 합성할 수 없는 최고 등급이다. 합성 버튼 대신 등급 배지를 두고 판매를 primary로 강조한다.
+   actions='<div class="actions">'+btn('sell '+index,'판매 '+cash(game.resale(index)),'primary sellMax','',last)+'<span class="maxBadge">'+ico('ok')+'최고 등급 (Ⅳ)</span></div>'+
+    (last?'<p class="lastArm">'+ico('lock')+' 마지막 무기는 판매할 수 없습니다</p>':'<small class="maxNote">최고 등급(Ⅳ) 무기입니다. 두 개 이상 장착 중이면 바로 판매할 수 있어요.</small>')
+  }else{
+   actions='<div class="actions">'+btn('sell '+index,'판매 '+cash(game.resale(index)),'wood','',last)+btn('merge '+index,'합성 '+tier[o.t+1],'primary','',game.twin(o,index)<0)+'</div><small>동일 무기·등급 두 개로 합성합니다. 마지막 무기는 판매할 수 없습니다.</small>'
+  }
+ }
  windowBox('<div class="detail tier'+o.t+'">'+art(isW?'arms':'goods',o.id)+'<h2>'+tierName(o.t)+' '+w.name+'</h2>'+
  (isW?'<p>'+f.name+' · '+w.info+'</p><b>'+weaponStats(w,o.t)+' · 사거리 '+w.range+'</b><p>같은 계열 2개부터 '+desc(f.bonus)+'</p>':'<p>'+formatItem(w)+'</p><p>'+(w.unique?'고유 물건':'최대 '+w.limit+'개')+' · 현재 '+(r.bag[o.id]||0)+'개</p>')+
- (equipped?'<div class="actions">'+btn('sell '+index,'판매 '+cash(game.resale(index)),'wood','',r.arms.length===1)+btn('merge '+index,'합성 '+(o.t===3?'완료':tier[o.t+1]),'primary','',game.twin(o,index)<0)+'</div><small>동일 무기·등급 두 개로 합성합니다. 마지막 무기는 판매할 수 없습니다.</small>':'')+'</div>','',back)
+ actions+'</div>','',back)
 }
 function stats(){
  let r=game.r,m=M[r.id]
