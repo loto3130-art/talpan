@@ -356,7 +356,7 @@ function hud(){
  '<div class="time"><span>'+r.wave+' 마당 <small>/ 20</small></span><b id="sec"></b></div>'+
  '<div class="bank"><div class="fund">'+coin+'<b id="cash"></b></div>'+round('pause','pause','잠시 멈춤')+'</div>'+
  '<div id="boss" hidden><b></b><div class="bar red"><i></i></div></div><div id="prompt"></div>'+
- '<div class="bottom">'+belt()+'</div><div class="score">'+ico('sword')+'<span id="kills"></span></div><div class="radar"><i id="pin"></i></div></div>'
+ '<div class="bottom">'+belt()+'</div><div class="score">'+ico('sword')+'<span id="kills"></span></div><div class="radar"><span id="radarDots"></span><i id="pin"></i></div></div>'
  updateHUD()
 }
 function updateHUD(){
@@ -366,6 +366,14 @@ function updateHUD(){
  set('hpt',hp+' / '+s.hp);set('level','Lv. '+r.lv+(r.ups?'  ◆ '+r.ups:''));set('sec',r.over?'격퇴!':pad(Math.floor(Math.ceil(r.left)/60))+':'+pad(Math.ceil(r.left)%60));set('cash',r.money);set('kills',r.kills)
  $('hp').style.width=100*r.p.hp/s.hp+'%';$('xp').style.width=100*r.xp/r.need+'%'
  $('pin').style.left=r.p.x/26+'%';$('pin').style.top=r.p.y/19.5+'%'
+ const rd=$('radarDots')
+ if(rd&&(!updateHUD.rdAt||r.clock-updateHUD.rdAt>.11||r.clock<updateHUD.rdAt)){
+  updateHUD.rdAt=r.clock
+  let html='',cnt=0
+  for(let d of r.drops){if(d.chest&&cnt<28){html+='<b class="rd chest" style="left:'+(d.x/26)+'%;top:'+(d.y/19.5)+'%"></b>';cnt++}}
+  for(let e of r.en){if(e.dead||e.born>0)continue;if(e.id>=20||cnt<28){let cls=e.id>=26?'boss':e.id>=20?'elite':'foe';html+='<b class="rd '+cls+'" style="left:'+(e.x/26)+'%;top:'+(e.y/19.5)+'%"></b>';cnt++}}
+  rd.innerHTML=html
+ }
  let boss=r.en.find(e=>e.id>=20&&!e.dead)
  $('boss').hidden=!boss;if(boss){$('boss').firstChild.textContent=(boss.id>=26?'우두머리':'정예')+'  ·  '+E[boss.id].name;$('boss').querySelector('i').style.width=100*boss.hp/boss.max+'%'}
  set('prompt',Tutorial.suppressPrompt()?'':r.wave===1&&r.clock<3.6?(matchMedia('(pointer:coarse)').matches?'화면을 끌어 이동':'WASD · 방향키로 이동')+'   /   자동 공격':r.clock<4?r.tipsy:r.over?'우두머리를 쓰러뜨리세요':'')

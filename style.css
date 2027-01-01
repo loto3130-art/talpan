@@ -108,8 +108,13 @@ h2{font-size:31px}h3{font-size:23px}small{font-size:13px}
 #prompt:empty{display:none}
 .bottom,.radar,.score{bottom:max(var(--edge),env(safe-area-inset-bottom))}
 .score{left:var(--edge);padding:6px 15px;background:#532a1bdb;font-size:16px}
-.radar{width:96px;height:72px;right:var(--edge);background:linear-gradient(#f2b86699,#ffeac283);border:3px double #774321;border-radius:9px;box-shadow:inset 0 0 0 2px #fff4c5bc}
-.radar i{position:absolute;width:13px;height:13px;transform:translate(-50%,-50%);border:2px solid #fff4c2;background:#ca3219;box-shadow:0 1px 2px #6f361d;border-radius:50%}
+.radar{width:96px;height:72px;right:var(--edge);overflow:hidden;background:linear-gradient(#f2b86699,#ffeac283);border:3px double #774321;border-radius:9px;box-shadow:inset 0 0 0 2px #fff4c5bc}
+.radar i{position:absolute;z-index:2;width:13px;height:13px;transform:translate(-50%,-50%);border:2px solid #fff4c2;background:#1e9f88;box-shadow:0 1px 2px #362016;border-radius:50%}
+.radar .rd{position:absolute;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none}
+.radar .rd.foe{width:4px;height:4px;background:#d9621e;opacity:.85}
+.radar .rd.elite{width:6px;height:6px;background:#a81c28;border:1px solid #ffe49c}
+.radar .rd.boss{width:9px;height:9px;background:#e01824;border:1.5px solid #fff4c2;z-index:1}
+.radar .rd.chest{width:6px;height:6px;background:#ffce2e;border:1px solid #593010;z-index:1}
 .belt{display:flex;justify-content:center;gap:9px}
 .tier0{--hue:#97623d;--pale:#feefcd}.tier1{--hue:#087965;--pale:#c3f4db}.tier2{--hue:#2264a4;--pale:#cedeef}.tier3{--hue:#ad4516;--pale:#ffd26e}
 .slot{display:grid;place-items:center;position:relative;width:66px;height:66px;background:linear-gradient(#fff5cf,var(--pale));border:3px solid var(--hue);box-shadow:0 0 0 1px #431f13,0 3px 0 #5d331b,inset 0 0 0 2px #ffda8a;border-radius:13px;text-shadow:none}
@@ -229,7 +234,7 @@ h2{font-size:31px}h3{font-size:23px}small{font-size:13px}
  .fund{font-size:14px;gap:3px;min-width:64px;height:33px;padding:0 7px}
  #boss{top:calc(56px + var(--safe));font-size:12px;width:56%;padding:4px 10px 7px;border-radius:12px}
  #boss .bar{height:10px;margin-top:1px}.score{font-size:11px;left:10px;padding:4px 7px;bottom:calc(69px + env(safe-area-inset-bottom))}
- .radar{width:52px;height:39px;bottom:calc(67px + env(safe-area-inset-bottom))}.radar i{width:9px;height:9px;border-width:1px}
+ .radar{width:68px;height:51px;bottom:calc(67px + env(safe-area-inset-bottom))}.radar i{width:9px;height:9px;border-width:1.5px}
  .bottom{bottom:calc(12px + env(safe-area-inset-bottom))}
  .belt{gap:5px}.slot{width:min(12.9vw,55px);height:min(12.9vw,55px);border-width:2px;border-radius:9px}
  .eight .slot{width:10vw;height:10vw;max-height:44px;max-width:44px}.slot small{font-size:10px;padding:2px 3px}

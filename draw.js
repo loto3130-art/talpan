@@ -44,7 +44,7 @@ class Stage {
  }
  label(str,x,y,sz,fill='#fff9e4',stroke='#442411'){
   const c=this.ctx;c.font='900 '+Math.round(sz)+'px TalSans, sans-serif';c.textAlign='center';c.textBaseline='middle'
-  c.lineWidth=sz*.17;c.lineJoin='round';c.strokeStyle=stroke;c.strokeText(str,x,y);c.fillStyle=fill;c.fillText(str,x,y)
+  c.lineWidth=sz*.25;c.lineJoin='round';c.strokeStyle=stroke==='#47230d'?'#361708':stroke;c.strokeText(str,x,y);c.fillStyle=fill;c.fillText(str,x,y)
  }
  arc(x,y,r,from,len,w,color){
   let c=this.ctx;c.save();c.translate(x,y);c.rotate(from);c.beginPath()
@@ -137,12 +137,12 @@ class Stage {
   if(this.cloneHead==null)this.cloneHead=want
   else{let dff=((want-this.cloneHead+Math.PI*3)%(Math.PI*2))-Math.PI;this.cloneHead+=dff*(1-Math.exp(-step*7.5))}
   const head=this.cloneHead,back=head+Math.PI
-  const spread=n<=2?.7:n===3?.95:n>=5?1.85:Math.min(1.85,.9+.19*n)
+  const spread=n<=2?.88:n===3?1.12:n>=5?2.05:Math.min(2.05,1.05+.22*n)
   const targets=[]
   for(let i=0;i<n;i++){
-   let a=n===1?back+.82:back+(i/(n-1)-.5)*2*spread
-   let rr=n===1?38:n<=3?44+n*2:56
-   if(n>=4&&i%2===1)rr=45
+   let a=n===1?back+.9:back+(i/(n-1)-.5)*2*spread
+   let rr=n===1?56:n<=3?64+n*3:78
+   if(n>=4&&i%2===1)rr=62
    targets.push({x:x+Math.cos(a)*rr,y:y+Math.sin(a)*rr,a,rr})
   }
   if(this.clones.length!==n){
@@ -214,6 +214,21 @@ class Stage {
   c.setTransform(this.d,0,0,this.d,0,0);c.fillStyle='#eaba77';c.fillRect(0,0,this.w,this.h)
   c.save();c.translate(this.w/2+shake*Math.sin(wt*94),this.h/2+shake*Math.sin(wt*74));c.scale(z,z);c.translate(-cam.x,-cam.y)
   c.drawImage(this.tex.yard.im,0,0,2600,1950)
+  // 장터 마당 바닥 디테일: 은은한 중앙 원형 마당 터와 흩날리는 꽃잎·햇살 먼지
+  c.save()
+  c.strokeStyle='rgba(118,62,24,0.16)';c.lineWidth=8;c.beginPath();c.ellipse(1300,975,460,340,0,0,Math.PI*2);c.stroke()
+  c.strokeStyle='rgba(255,239,190,0.22)';c.lineWidth=3;c.setLineDash([22,18]);c.beginPath();c.ellipse(1300,975,424,312,0,0,Math.PI*2);c.stroke();c.setLineDash([])
+  c.restore()
+  c.save()
+  for(let i=0;i<18;i++){
+   let px=(i*373+wt*(14+i%5*5))%2600
+   let py=(i*257+wt*(9+i%4*4)+Math.sin(wt*.8+i)*26)%1950
+   if(Math.abs(px-cam.x)>cam.w/2+40||Math.abs(py-cam.y)>cam.h/2+40)continue
+   c.save();c.translate(px,py);c.rotate(wt*(.7+i%3*.3)+i)
+   c.fillStyle=i%3===0?'rgba(255,212,202,0.72)':i%3===1?'rgba(255,244,186,0.62)':'rgba(232,148,86,0.48)'
+   c.beginPath();c.ellipse(0,0,i%3===0?7:5,i%3===0?4:3,0,0,Math.PI*2);c.fill();c.restore()
+  }
+  c.restore()
   let visible=o=>Math.abs(o.x-cam.x)<cam.w/2+135&&Math.abs(o.y-cam.y)<cam.h/2+130
   for(let d of r.drops)if(visible(d)){
    let b=t*4+d.x*.2
@@ -241,7 +256,7 @@ class Stage {
   }
   for(let n of g.float){
    let age=(n.dur||.58)-n.life,s=n.pop?n.size*(1+.42*Math.max(0,1-age/.09)):n.size
-   c.globalAlpha=Math.min(1,n.life*4);this.label(n.text,n.x,n.y,s,n.color)
+   c.globalAlpha=Math.min(1,n.life*5.2);this.label(n.text,n.x,n.y,s,n.color)
   }c.globalAlpha=1
   let boss=r.en.find(e=>e.id>=26)
   if(boss&&(Math.abs(boss.x-cam.x)>cam.w*.5||Math.abs(boss.y-cam.y)>cam.h*.5)){
