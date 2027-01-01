@@ -15,6 +15,7 @@ const shapes={
  stat:'M5 20v-8m7 8V4m7 16V8',plus:'M12 5v14M5 12h14',minus:'M5 12h14',
  home:'M2 11l10-8 10 8 M5 9v12h14V9 M10 21v-7h4v7',sword:'M3 21l6-6 M4 12l8 8 M8 14L18 3h4v4L11 17',
  heart:'M12 21C10 19 2 14 2 8 2 2 9 1 12 6 15 1 22 2 22 8c0 6-8 11-10 13Z',
+ gear:'M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.2.6.7 1.05 1.35 1.1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z',
  music:'M9 18V5l11-2v12 M9 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0 M20 15a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
  musicOff:'M9 18V5l11-2v12 M9 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0 M20 15a3 3 0 1 1-6 0 3 3 0 1 1 6 0 M3 3l18 18',
 }
@@ -328,7 +329,7 @@ function select(){
   let ok=b.masks.includes(a.id),on=selected===a.id
   return btn('mask '+a.id,ornate+'<div class="portrait">'+art('m',a.id)+'</div><b>'+a.name+'</b>'+(on||!ok?'<em>'+ico(ok?'ok':'lock')+'</em>':''),'mask '+(on?'chosen ':'')+(ok?'':'sealed'),a.name+(ok?'':' · '+a.unlock[0]))
  }).join('')
- root.innerHTML='<section class="selection"><div class="nav">'+btn('book',ico('book')+'도감','wood')+round('guide','help','놀이 방법')+round('bgm',b.bgm?'music':'musicOff','배경음 켜기 또는 끄기 · '+(b.bgm?'켜짐':'꺼짐'))+round('sound',b.sound?'sound':'mute','효과음 켜기 또는 끄기 · '+(b.sound?'켜짐':'꺼짐'))+'</div>'+
+ root.innerHTML='<section class="selection"><div class="nav">'+btn('book',ico('book')+'도감','wood')+round('guide','help','놀이 방법')+round('settings','gear','설정')+round('bgm',b.bgm?'music':'musicOff','배경음 켜기 또는 끄기 · '+(b.bgm?'켜짐':'꺼짐'))+round('sound',b.sound?'sound':'mute','효과음 켜기 또는 끄기 · '+(b.sound?'켜짐':'꺼짐'))+'</div>'+
  '<div class="menu"><div class="brand"><img alt="탈판" src="art/logo.webp"><div class="latin">TALPAN</div></div>'+
  title('탈 고르기',''+b.masks.length+' / 30')+
  '<div class="carousel">'+round('prev','left','이전 탈')+'<div class="deck" id="deck">'+cards+'</div>'+round('next','right','다음 탈')+'</div>'+
@@ -337,7 +338,7 @@ function select(){
  '<div class="traits">'+traits(m)+(opened?'':'<div class="condition">'+ico('lock')+m.unlock[0]+'</div>')+'</div></div>'+
  '<div class="ready"><div class="danger">'+round('riskDown','left','위험도 낮추기')+btn('riskInfo','<small>위험도</small><b>'+risk+' · '+R[risk].name+'</b>','risk')+round('riskUp','right','위험도 높이기')+'</div>'+
  btn('start',opened?'한판 시작 '+ico('next'):ico('lock')+' 미해금','primary big','',!opened)+'</div>'+
- (temp?btn('resumeSave',ico('roll')+' '+M[temp.id].name+' · '+temp.wave+'마당 이어하기','resume wood'):'')+'</div>'+Tutorial.selectChip()+'<small class="ver">TALPAN &nbsp; v1.4</small></section>'
+ (temp?btn('resumeSave',ico('roll')+' '+M[temp.id].name+' · '+temp.wave+'마당 이어하기','resume wood'):'')+'</div>'+Tutorial.selectChip()+'<small class="ver">TALPAN &nbsp; v1.4.1</small></section>'
 }
 function progressHTML(m){if(!m.unlock)return '기본 탈';let [t,k,n]=m.unlock;return t+' ('+Math.min(n,game.b[k]||0)+'/'+n+')'}
 function belt(shop=false){
@@ -514,10 +515,17 @@ function record(i){
  }[k]()
  windowBox('<div class="detail">'+art(({m:'m',e:'foes',i:'goods',w:'arms'})[k],i)+'<h2>'+a.name+'</h2>'+text+'</div>','','book')
 }
+function settings(){
+ windowBox('<h2>설정</h2><p>탈판 · v1.4.1</p><div class="pauseList">'+
+  ['bgm','sound','numbers','shake'].map((k,i)=>btn(k,['배경음','효과음','피해 숫자','화면 흔들림'][i]+'　'+(game.b[k]?'켜짐':'꺼짐'),'plain')).join('')+
+  btn('tutReplay','초보 길잡이 다시 켜기','plain')+
+  btn('reload','최신 버전 새로받기 (v1.4.1)','plain')+
+  btn('close','닫기','primary')+'</div>','paused','close')
+}
 function pause(){
  paused=true;resetInput();save()
  windowBox('<h2>잠시 쉬어가기</h2><p>'+game.r.wave+'마당 · '+M[game.r.id].name+'</p><div class="pauseList">'+btn('continue','계속하기','primary')+btn('build',ico('stat')+'능력치와 보관함','wood')+
-  ['bgm','sound','numbers','shake'].map((k,i)=>btn(k,['배경음','효과음','피해 숫자','화면 흔들림'][i]+'　'+(game.b[k]?'켜짐':'꺼짐'),'plain')).join('')+btn('reload','최신 버전 새로받기 (v1.4)','plain')+btn('leave','저장 후 탈 선택','wood')+'</div>','paused','continue')
+  ['bgm','sound','numbers','shake'].map((k,i)=>btn(k,['배경음','효과음','피해 숫자','화면 흔들림'][i]+'　'+(game.b[k]?'켜짐':'꺼짐'),'plain')).join('')+btn('reload','최신 버전 새로받기 (v1.4.1)','plain')+btn('leave','저장 후 탈 선택','wood')+'</div>','paused','continue')
 }
 function guide(){
  windowBox('<h2>놀이 방법</h2><div class="rules">'+[
@@ -546,8 +554,10 @@ function go(cmd){
  case 'riskUp':case 'riskDown':risk=(risk+(key==='riskUp'?1:5))%6;select();break
  case 'riskInfo':windowBox('<h2>위험도 선택</h2><p>적 체력 · 공격력 · 수 · 속도 증가율</p>'+R.map((d,i)=>btn('difficulty '+i,i+' · '+d.name+'　'+[d.hp,d.hit,d.rate,d.speed].map(v=>Math.round((v-1)*100)+'%').join(' / '),'option '+(risk===i?'on':''))).join(''));break
  case 'difficulty':risk=i;close();select();break
- case 'bgm':game.b.bgm=!game.b.bgm;save();bgmSync();if(paused)pause();else select();break
- case 'sound':case 'shake':case 'numbers':game.b[key]=!game.b[key];save();if(paused)pause();else select();break
+ case 'bgm':game.b.bgm=!game.b.bgm;save();bgmSync();if(paused)pause();else if(!layer.hidden&&layer.querySelector('h2')?.textContent==='설정')settings();else select();break
+ case 'sound':case 'shake':case 'numbers':game.b[key]=!game.b[key];save();if(paused)pause();else if(!layer.hidden&&layer.querySelector('h2')?.textContent==='설정')settings();else select();break
+ case 'settings':settings();break
+ case 'close':close();break
  case 'guide':guide();break
  case 'tutReplay':Tutorial.replay();if(!layer.hidden)close();select();toast('다음 판부터 초보 길잡이가 켜져요');break
  case 'book':book();break
