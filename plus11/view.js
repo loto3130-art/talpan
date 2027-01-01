@@ -1,0 +1,268 @@
+'use strict'
+// 선택·도감·보상 화면과 무대 인스턴스에만 붙는다. 원본 대문, 소리, 무기 렌더러는 그대로 호출한다.
+function TalUI11(api){
+ const {game:g,stage,art:oldArt,state}=api
+ const {D,ensure,init,have,ready,byKey,tasks,routes,diverse,stamps,maxRisk,riskText,tagName}=TalRoad
+ const {masks:M,goods:I,weapons:W,families:F,enemies:E}=D
+ const q=(s,p=document)=>p.querySelector(s),all=(s,p=document)=>Array.from(p.querySelectorAll(s))
+ const b=g.b,kind={m:'탈',i:'물건',w:'무기'},family={m:'m',i:'goods',w:'arms'}
+ let s=ensure(b)
+ // 이전 판에서 이미 고른 위험도는 이어하기와 재도전에 그대로 쓴다.
+ if(state().temp&&!state().temp.plus11)s.legacy=Math.max(s.legacy,Math.min(5,state().temp.risk||0))
+ const visible=id=>id<30||b.masks.includes(id)
+ const shown=()=>M.filter(m=>visible(m.id))
+ const openJob=z=>visible(z.src)&&(z.type!=='m'||visible(z.id))
+ const sheetCount=()=>Math.ceil(shown().length/6)
+ const art=(name,id)=>{
+  if(name==='m'&&id>=30)return '<i aria-hidden="true" class="art new11" style="background-position:'+(id-30)*100+'% 0%"></i>'
+  if(name==='goods'&&id>=100)return '<i aria-hidden="true" class="art gift11" style="background-position:'+(id%5)*25+'% '+Math.floor((id-100)/5)*25+'%"></i>'
+  return oldArt(name,id)
+ }
+ const festival=TalFestival11(api,art,run=>{s=ensure(b);track=0;api.changed(run)})
+ const img={}
+ for(const k of ['specials','seals','charms']){
+  const im=img[k]=new Image();im.src='plus11/'+k+'.webp'
+ }
+ const sprite=(key,id,x,y,size,angle=0,mirror=1,h=size)=>{
+  const im=img[key],c=stage.ctx,n={specials:2,seals:4,charms:5}[key],w=im.naturalWidth/n
+  if(!w)return
+  c.save();c.translate(x,y);c.rotate(angle);c.scale(mirror<0?-1:1,1)
+  c.drawImage(im,id%n*w,Math.floor(id/n)*w,w,w,-size/2,-h/2,size,h);c.restore()
+ }
+ const face=stage.face.bind(stage),actor=stage.actor.bind(stage)
+ stage.face=function(id,x,y,size,rot,dir,h){
+  if(id===30||id===31)return sprite('specials',id-30,x,y,size,rot,dir,h)
+  return face(...arguments)
+ }
+ function warning(z,t){
+  if(z.delay>0)return
+  const c=stage.ctx,k=1-z.left/z.time,R=z.rad
+  c.save();c.translate(z.x,z.y);c.rotate(z.a)
+  if(z.kind==='bar'){
+   c.fillStyle='#e531243e';c.fillRect(-355,-R,710,R*2)
+   c.fillStyle='#e836245b';c.fillRect(-355,-R*k,710,2*R*k)
+   for(let j=-3;j<=3;j++)if(j)sprite('seals',6,j*103,0,60,t*.38)
+   c.lineWidth=7;c.strokeStyle='#b71f10';c.strokeRect(-355,-R,710,2*R)
+   c.lineWidth=2;c.strokeStyle='#fff0b3';c.strokeRect(-355,-R,710,2*R)
+  }else{
+   c.globalAlpha=.52;sprite('seals',6,0,0,R*2.24,-.46*t)
+   c.globalAlpha=.59;stage.sprite('foes',26,0,0,1.4*R)
+   c.globalAlpha=1;stage.disc(0,0,R,R,'#7917632f','#8d134b',7)
+   stage.disc(0,0,R,R,null,'#ffedaf',3)
+   c.lineWidth=6;c.strokeStyle='#f94622';c.beginPath();c.arc(0,0,R,-Math.PI/2,Math.PI*(2*k-.5));c.stroke()
+  }
+  c.restore()
+ }
+ function bossHud(r,x){
+  let hud=q('.hud')
+  if(!hud)return
+  let intro=q('.intro11',hud),tip=q('.tip11',hud)
+  if(r.clock<2.18&&!intro){
+   const id=r.wave===10?26:27
+   if(!x.bossSaid){x.bossSaid=true;festival.say(r.id,'boss'+r.wave)}
+   hud.insertAdjacentHTML('beforeend','<div class="intro11">'+art('foes',id)+'<span><small>'+r.wave+'마당 · '+(id===26?'그림자의 주인':'도깨비 왕')+'</small><b>'+E[id].name+'</b></span></div>')
+  }else if(r.clock>=2.18&&intro)intro.remove()
+  if(!tip){tip=document.createElement('div');tip.className='tip11';hud.append(tip)}
+  const text=r.clock<x.until?x.call:''
+  if(tip.textContent!==text)tip.textContent=text
+ }
+ stage.actor=function(r){
+  const x=init(r),c=stage.ctx,t=r.clock,p=r.p
+  if(r.wave===10||r.wave===20){bossHud(r,x);for(const z of x.zones)warning(z,t)}
+  if(r.id===30)for(const f of x.bananas)sprite('charms',24,f.x,f.y+Math.cos(t*5)*4,45,.16)
+  for(const a of x.clones){
+   const u=t-a.t
+   c.save();c.globalAlpha=Math.max(.1,.78-u*.72)
+   stage.face(r.id,a.x,a.y-u*29,84,.08*Math.sin(t*15),p.dir)
+   sprite('charms',0,a.x-7,a.y-u*29-32,43,-.2);sprite('seals',1,a.x,a.y+27-u*29,59);c.restore()
+  }
+  if(r.id===31&&x.shields){c.save();c.globalAlpha=.64;sprite('seals',5,p.x,p.y,139,t*.75);c.restore()}
+  const out=actor(...arguments)
+  if(x.zones.some(z=>z.delay<=0&&D.inZone11(p,z)))stage.label('!',p.x,p.y-76,39,'#fff2aa','#c52a1b')
+  if(r.id===31||r.id===30){
+   let d=q('.count11')
+   if(!d&&q('.hud')){d=document.createElement('span');d.className='count11';q('.hud').append(d)}
+   const info=r.id===30?'바나나 행운 +'+x.fruitLuck:'수호 '+x.shields+' / 2 · '+x.coins+'냥'
+   if(d&&d.textContent!==info)d.textContent=info
+  }
+  return out
+ }
+ const btn=(cmd,txt,css='')=>'<button type="button" class="'+css+'" data-go="'+cmd+'">'+txt+'</button>'
+ const mark=n=>'<span class="mark11">'+n+'</span>'
+ const pretty=z=>kind[z.type]+' · '+z.obj.name
+ const progress=z=>{
+  if(have(b,z))return '해금 완료'
+  if(ready(s,z))return '판 종료 시 빈 보상 칸에 지급'
+  if(z.id===30&&z.type==='m')return '할미탈 '+Math.min(s.best[14],10)+'/10 · 완주 탈 '+Math.min(2,diverse(s))+'/2'
+  if(z.id===31&&z.type==='m')return '우탕이탈 '+Math.max(...s.steps[30].slice(1))+'/20 · 완주 탈 '+Math.min(3,diverse(s))+'/3'
+  return Math.min(z.wave,Math.max(...s.steps[z.src].slice(z.risk)))+' / '+z.wave+'마당'
+ }
+ function select(){
+  api.select()
+  let deck=q('#deck'),nav=q('.selection .nav'),pages=q('.selection .pages'),count=q('.selection .ribbon small')
+  if(!deck||!pages)return
+  const {selected,tab,risk}=state()
+  if(nav&&!q('.journey11',nav))nav.insertAdjacentHTML('afterbegin',btn('road11','해금·도장','wood journey11'))
+  if(count)count.textContent=b.masks.length+' / '+shown().length
+  if(sheetCount()===6&&!q('[data-go="page 5"]',pages)){
+   const node=q('[data-go="next"]',pages)
+   const h='<button data-go="page 5" aria-label="특별 탈" class="'+(tab===5?'on':'')+'"><i></i></button>'
+   if(node)node.insertAdjacentHTML('beforebegin',h);else pages.insertAdjacentHTML('beforeend',h)
+  }
+  if(tab===5){
+   deck.classList.add('festival11')
+   for(const w of all('.mask',deck)){
+    const id=Number(w.dataset.go.split(' ')[1])
+    if(!visible(id)){w.remove();continue}
+    w.insertAdjacentHTML('afterbegin','<small class="celebrate11">'+(id===30?'특별 탈':'2027 정미년')+'</small>')
+   }
+  }
+  for(const w of all('.mask',deck)){
+   const id=+w.dataset.go.split(' ')[1],bits=s.stamps[id]
+   if(bits)w.insertAdjacentHTML('beforeend',mark(bits.toString(2).split('1').length-1+' / 6'))
+  }
+  const req=byKey['m'+selected],line=q('.condition')
+  if(req&&!have(b,req)&&line)line.title=progress(req)
+  const start=q('[data-go="start"]')
+  if(start&&risk>maxRisk(s)){start.disabled=true;start.textContent='위험도 잠김'}
+  if(q('.ver'))q('.ver').textContent='TALPAN   v1.1'
+ }
+ function movePage(i){
+  const n=sheetCount(),index=(i+n)%n
+  api.flip(index,shown()[index*6].id)
+ }
+ let track=0,journeyTab='paths'
+ function journey(tab=journeyTab){
+  festival.silence()
+  journeyTab=tab
+  let box=q('#tpRoad11')
+  if(!box){
+   box=document.createElement('dialog');box.id='tpRoad11'
+   document.body.append(box)
+   box.addEventListener('close',()=>box.remove())
+   box.addEventListener('click',e=>{
+    const control=e.target.closest('[data-road]')
+    if(!control){if(e.target===box)box.close();return}
+    const key=control.dataset.road
+    if(key==='close')return box.close()
+    if(key.startsWith('path')){track=+key.slice(4);journey('paths')}
+    else if(key.startsWith('mask')){
+     const i=+key.slice(4);box.close();movePage(Math.floor(i/6));go('mask '+i)
+    }else journey(key)
+   })
+  }
+  const rb=(k,txt,cls='')=>'<button type="button" data-road="'+k+'" class="'+cls+'">'+txt+'</button>'
+  const masks=shown(),jobs=tasks.filter(openJob),bits=masks.map(m=>s.stamps[m.id])
+  const head='<header>'+rb('close','×','exit11')+'<h2>탈판 두루마리</h2><p>보상 '+jobs.filter(z=>have(b,z)).length+' / '+jobs.length+'　·　도장 '+stamps({stamps:bits})+' / '+masks.length*6+'</p><div class="tab11">'+
+   [['paths','해금 길'],['stamp','완주 도장'],['sets','이중 계열']].map(([k,l])=>rb(k,l,k===tab?'on':'')).join('')+'</div></header>'
+  const card=z=>{
+   const open=have(b,z)
+   return '<div class="task11 '+(open?'done':'')+'">'+art(family[z.type],z.id)+'<div><b>'+pretty(z)+'</b><p>'+z.label+'</p><small>'+(z.obj.trick|| (z.type==='w'?tagName(z.obj):z.type==='m'?z.obj.title:D.desc(z.obj.stats)))+'</small><strong>'+progress(z)+'</strong></div></div>'
+  }
+  let body=''
+  if(tab==='paths'){
+   const path=routes[track]||[30,31].filter(visible)
+   body='<div class="lanes11">'+['양반','백정','처용','각시','방상시','말뚝이','특별'].slice(0,sheetCount()+1).map((n,i)=>rb('path'+i,n,track===i?'on':'')).join('')+'</div>'+
+    '<div class="travel11">'+path.map(i=>rb('mask'+i,art('m',i)+'<small>'+M[i].name.replace('탈','')+'</small>',b.masks.includes(i)?'':'off')).join('')+'</div>'+
+    '<p>한 판에 최대 두 가지 보상을 얻습니다. 조건을 더 채우면 다음 판에 이어서 받습니다.</p>'+
+    jobs.filter(z=>track===6?z.src>=30||z.id===30&&z.type==='m':path.includes(z.src)&&!(z.id===30&&z.type==='m')).sort((a,c)=>Number(have(b,a))-Number(have(b,c))).map(card).join('')
+  }else if(tab==='stamp'){
+   body='<div class="unlocks11">'+[3,4,5].map(n=>'<p><b>위험도 '+n+'</b>　'+riskText[n]+'　'+(maxRisk(s)>=n?'열림':Math.min(n-2,diverse(s,n-1))+' / '+(n-2))+'</p>').join('')+'</div>'+
+    '<b>위험도 0~2 완주　'+bits.reduce((n,k)=>n+(k&7).toString(2).split('1').length-1,0)+' / '+bits.length*3+'</b>'+
+    '<p>도장은 완주한 위험도에만 찍힙니다. 탈을 누르면 선택 화면으로 돌아갑니다.</p><div class="stamp11"><strong>위험도</strong>'+
+    [0,1,2,3,4,5].map(i=>'<strong>'+i+'</strong>').join('')+masks.map(m=>rb('mask'+m.id,art('m',m.id)+m.name)+[0,1,2,3,4,5].map(i=>'<i class="'+(s.stamps[m.id]&(1<<i)?'sealed11':'')+'">'+(s.stamps[m.id]&(1<<i)?'완':'·')+'</i>').join('')).join('')+'</div>'
+  }else{
+   body='<p>한 무기는 두 계열의 개수에 각각 1개로 들어갑니다. 같은 계열을 2~6개 모으면 단계가 오릅니다.</p>'+
+    W.filter(w=>w.tags.length>1).map(w=>'<div class="task11">'+art('arms',w.id)+'<div><b>'+w.name+'</b><p>'+tagName(w)+'</p><strong>'+(s.weapons.includes(w.id)?'사용 가능':byKey['w'+w.id].label)+'</strong></div></div>').join('')
+  }
+  box.innerHTML='<section>'+head+'<div class="body11">'+body+'</div></section>'
+  if(!box.open)box.showModal()
+  box.scrollTop=0
+ }
+ function go(cmd){
+  const [k,j]=cmd.split(' '),risk=state().risk,cap=maxRisk(s)
+  if(k==='mask'&&!visible(+j))return
+  if(k==='reset11')return festival.reset(j)
+  if(['book','next','prev','page','road11','sound','bgm','home','leave','pause','guide','riskInfo','start','new','retry','resumeSave','mask'].includes(k))festival.silence()
+  if(k==='road11'){track=Math.max(0,routes.findIndex(l=>l.includes(state().selected)));if(state().selected>=30)track=6;return journey('paths')}
+  if(k==='riskUp'||k==='riskDown'){
+   const i=k==='riskUp'?(risk+1)%(cap+1):(risk+cap)%(cap+1)
+   return api.go('difficulty '+i)
+  }
+  if((k==='difficulty'&&+j>cap)||(['new','retry','start'].includes(k)&&risk>cap))return journey('stamp')
+  const was=g.r,out=api.go(cmd)
+  if(k==='mask')festival.pick(+j)
+  if(['start','new','retry'].includes(k)&&g.r!==was&&g.r?.mode==='fight')festival.say(g.r.id,'start')
+  if(k==='riskInfo'){
+   for(let node of all('[data-go^="difficulty "]')){
+    const d=+node.dataset.go.split(' ')[1]
+    if(d>cap){node.disabled=true;node.textContent=d+' · '+riskText[d]}
+   }
+  }
+  return out
+ }
+ function book(){
+  api.book()
+  festival.controls()
+  const k=state().bookView
+  if(k==='m')for(const node of all('.rec'))if(!visible(+node.dataset.go.split(' ')[1]))node.remove()
+  if(k!=='w')return
+  for(let node of all('.rec')){
+   const id=+node.dataset.go.split(' ')[1]
+   if(!s.weapons.includes(id)){node.classList.add('unseen11');node.querySelector('b').textContent+=' · 잠김'}
+  }
+ }
+ const trick=it=>it?.trick?'<span class="skill11">'+it.trick+'</span>':''
+ function record(id){
+  if(state().bookView==='m'&&!visible(id))return
+  api.record(id)
+  const k=state().bookView,panel=q('.detail')
+  if(!panel)return
+  if(k==='w')panel.insertAdjacentHTML('beforeend','<div class="skill11">'+tagName(W[id])+'<br>'+(s.weapons.includes(id)?'사용 가능':byKey['w'+id].label)+'</div>')
+  if(k==='i')panel.insertAdjacentHTML('beforeend',trick(I[id]))
+  const req=byKey[k+id]
+  if(req&&k!=='w'&&q(':scope > b',panel))q(':scope > b',panel).textContent=openJob(req)?req.label+' · '+progress(req):have(b,req)?'해금 완료':'아직 밝혀지지 않은 보상'
+ }
+ function formatItem(it){return api.formatItem(it)+trick(it)}
+ function shop(){
+  api.shop()
+  festival.notify()
+  for(const node of all('.offer .merch')){
+   let o=g.r.offers[+node.dataset.go.split(' ')[1]]
+   if(!o||o.sold)continue
+   if(o.type==='w'&&W[o.id].tags.length===2)q('.tag',node).textContent=tagName(W[o.id])
+   if(o.type==='i'&&I[o.id].trick){
+    q('.tag',node).textContent='고유 · 재주'
+    q('.stats',node).textContent=I[o.id].trick
+   }
+  }
+ }
+ function infoCard(o,...args){
+  api.infoCard(o,...args)
+  if(o.type==='w'&&W[o.id].tags.length===2){
+   const w=W[o.id]
+   q('.detail h2')?.insertAdjacentHTML('afterend','<div class="skill11">'+w.tags.map(f=>F[f].name+' ×'+g.r.set[f]).join(' ＋ ')+'<br>'+F[w.tags[1]].name+' 2개부터 '+D.desc(F[w.tags[1]].bonus)+'</div>')
+  }
+ }
+ function inventory(sets){
+  api.inventory(sets)
+  if(!sets)all('.entry').forEach((node,i)=>{node.lastElementChild.insertAdjacentHTML('beforeend',trick(I[Object.keys(g.r.bag)[i]]))})
+ }
+ function reward(){
+  api.reward()
+  festival.notify()
+  const x=init(g.r)
+  if(x.earned.length)q('.rewardBox .subtitle')?.insertAdjacentHTML('afterend','<div class="award11">새로 해금　'+x.earned.map(key=>byKey[key].obj.name).join(' · ')+'</div>')
+ }
+ function ending(){
+  api.ending()
+  festival.notify()
+  const r=g.r,x=init(r)
+  if(r.mode==='win')q('.result h2')?.insertAdjacentHTML('afterend','<div class="award11">'+M[r.id].name+' · 위험도 '+r.risk+(x.stamp?' 새 도장!':' 재완주')+(x.newRisk?'　위험도 '+x.newRisk+' 개방':'')+'</div>')
+  const lane=routes.find(row=>row.includes(r.id))||[30,31]
+  const todo=tasks.filter(z=>openJob(z)&&!have(b,z)&&b.masks.includes(z.src)&&z.risk<=maxRisk(s))
+  const next=todo.find(z=>z.src===r.id)||todo.find(z=>lane.includes(z.src))||todo[0]
+  if(next)q('.result .actions')?.insertAdjacentHTML('beforebegin','<small class="next11">다음 목표　'+next.label+' → '+next.obj.name+'</small>')
+ }
+ return {art,select,movePage,formatItem,go,book,record,infoCard,shop,inventory,reward,ending}
+}

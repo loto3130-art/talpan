@@ -1,0 +1,113 @@
+/* 추가 화면에만 적용. 기본 팔레트와 레이아웃, 대문, 튜토리얼, 토스트 규칙은 유지한다. */
+@font-face{font-family:Road11;src:url(road.woff) format('woff');font-weight:100 1000;font-display:swap}
+.art.new11{background-image:url(specials.webp);background-size:200% 100%}
+.art.gift11{background-image:url(charms.webp);background-size:500% 500%}
+.nav .journey11,.celebrate11,.mark11,#tpRoad11,.skill11,.award11,.intro11,.tip11,.count11,.festival11 .mask b,.selection:has(.festival11) .bio,.condition,.merch:has(.gift11),.option:disabled,.rec:has(.gift11,.new11) b,.rec.unseen11 b,.detail,.entry:has(.gift11),.treasure:has(.gift11),.result:has(.award11){font-family:TalSans,Road11,sans-serif}
+.nav .journey11{background:linear-gradient(#227e6c,#07574c)}
+.deck.festival11{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(425px,72%);gap:22px}
+.festival11 .mask{gap:6px;aspect-ratio:.8;padding:6% 4%}
+.festival11 .mask .portrait{width:82%}
+.festival11 .sealed .art{filter:none;opacity:1}
+.celebrate11,.mark11{border-radius:12px;color:#fff8c4;padding:2px 11px;font-size:12px;background:#ad361a}
+.mark11{position:absolute;top:6px;left:6px;padding:2px 7px;z-index:2;background:#08705c}
+.festival11 .mask .mark11{top:auto;bottom:22%}
+.skill11,.award11{display:block;text-align:center;margin:7px 0 4px;font-size:14px;line-height:1.48;word-break:keep-all;color:#0d6257;background:#f7e3aa;border:1px solid #c59a55;border-radius:9px;padding:7px 13px}
+.award11{background:#fff1bb;border:2px solid #884620;color:#ab351b;box-shadow:0 2px #673517}
+.rec.unseen11 .art{filter:grayscale(1);opacity:.55}
+.intro11,.tip11,.count11{position:absolute;pointer-events:none;z-index:2;left:50%;transform:translateX(-50%);color:#fff1b2;white-space:nowrap;border:2px solid #ffd581;outline:3px solid #57200f;border-radius:14px;box-shadow:0 5px 9px #692b144a;background:linear-gradient(124deg,#791a13,#bf3117,#831c11)}
+.intro11{top:20%;display:flex;align-items:center;padding:6px 34px 6px 15px;gap:15px;animation:intro11 2.1s both}
+.intro11 b{display:block;font:900 31px TalSerif,Road11;letter-spacing:.12em}.intro11 .art{width:88px}
+.tip11,.count11{font-size:16px;padding:5px 17px;bottom:18%}.tip11:empty{display:none}
+.count11{bottom:max(107px,calc(85px + env(safe-area-inset-bottom)));background:#105949;font-size:13px}
+@keyframes intro11{0%,100%{opacity:0;transform:translate(-50%,-10px)}15%,80%{opacity:1;transform:translate(-50%,0)}}
+#tpRoad11{position:fixed;margin:auto;padding:0;border:3px solid #562809;border-radius:18px;box-shadow:inset 0 0 0 3px #f8cc70,0 7px #51291a,0 16px 40px #44210664;color:#482713;width:min(594px,94vw);max-height:min(90dvh,793px);background:repeating-linear-gradient(15deg,#68320704 0 1px,transparent 1px 4px),#fff1cd;scrollbar-width:thin;overscroll-behavior:contain;word-break:keep-all;text-align:center}
+#tpRoad11::backdrop{background:#36130581;backdrop-filter:blur(3px)}
+#tpRoad11 header{position:sticky;top:0;z-index:3;color:#ffefc1;background:linear-gradient(#197564,#09473e);box-shadow:inset 0 0 0 2px #ffd896,0 3px #5e3017;padding:14px 15px 13px;border-radius:13px 13px 0 0}
+#tpRoad11 h2{font:900 25px/1.28 TalSerif,Road11;letter-spacing:.01em;text-shadow:1px 2px #37190e70}
+#tpRoad11 p{font-size:13px;line-height:1.48;margin:3px 0}
+#tpRoad11 .exit11{width:36px;height:36px;position:absolute;right:12px;top:12px;font-size:25px;border-radius:100%;border:2px solid #f2d186;background:#6e3219}
+.body11{padding:15px 16px 20px}
+.tab11,.lanes11,.travel11{display:flex;gap:7px;justify-content:center;align-items:stretch}
+.tab11{margin-top:10px}
+.tab11 button,.lanes11 button{border:1px solid #c49549;border-radius:8px;padding:7px 3px;flex:1;font-size:15px;white-space:nowrap}
+.tab11 button{color:#fff0ca;background:#083f37}
+.tab11 button.on,.lanes11 button{background:linear-gradient(#fff6d5,#f6d593);color:#673415}
+.lanes11 button{font-size:14px}.lanes11 button.on{background:#b83b1d;color:#fff5cf;border-color:#74361b}
+.travel11{margin:13px 0 10px}
+.travel11 button{width:19%;flex-direction:column;gap:3px}
+.travel11 .art{width:min(95%,72px)}
+.travel11 .off .art{filter:grayscale(.55);opacity:.78}
+.travel11 small{font-size:13px}
+.task11{display:flex;align-items:center;text-align:left;gap:13px;padding:12px 8px;border-top:1px dashed #bd813f;margin-top:5px}
+.task11 .art{flex:none;width:60px}.task11 b{font-size:16px}
+.task11 small,.task11 strong{display:block;font-size:13px;color:#785132}
+.task11 strong{color:#aa331a;margin-top:5px}.done strong{color:#096550}
+.stamp11{display:grid;grid-template-columns:minmax(105px,1.75fr) repeat(6,1fr);align-items:center;justify-items:center;gap:7px 3px;margin-top:12px}
+.stamp11 button{font-size:14px;gap:6px;justify-content:flex-start;justify-self:start}
+.stamp11 i{display:grid;place-items:center;width:min(32px,7vw);aspect-ratio:1;border-radius:6px;border:1px dashed #be8b47;color:#98743c;font:900 15px Road11}
+.stamp11 i.sealed11{color:#ae2914;background:#ffdfb9;transform:rotate(-7deg);border:3px double #b83c1b}
+.unlocks11{padding:7px;margin-bottom:10px;background:#f8e3ad;border:1px solid #d5a45d;border-radius:9px;color:#73401f}
+@media(max-width:760px){
+ .deck.festival11{width:98%;gap:11px}.festival11 .mask{aspect-ratio:.72;gap:7px}.festival11 .mask .portrait{width:90%}
+ .celebrate11,.mark11{font-size:11px}.intro11{padding:4px 16px 4px 8px;top:17%;gap:9px}
+ .intro11 .art{width:59px}.intro11 small{font-size:11px}.intro11 b{font-size:22px}
+ .tip11{font-size:13px;bottom:19%}.count11{bottom:calc(75px + env(safe-area-inset-bottom));font-size:12px}
+ .body11{padding-inline:11px}.tab11 button{font-size:14px}.lanes11{gap:3px}.lanes11 button{font-size:12px;padding:8px 2px}
+ .task11{gap:11px;padding-inline:1px}.task11 .art{width:49px}.task11 small,.task11 strong,#tpRoad11 p{font-size:12px}
+ .stamp11 button{font-size:12px}.stamp11{gap:7px 1px}.stamp11 strong{font-size:13px}.skill11,.award11{font-size:12px}
+ .selection:has(.festival11) .condition{font-size:12px}
+ .nav:has(.journey11){gap:6px;flex-wrap:wrap}.nav .journey11{padding-inline:10px}
+}
+@media(prefers-reduced-motion:reduce){.intro11{animation:none}}
+
+/* 탈 목소리와 두루마리 */
+.selection:has(.festival11) h2,.detail h2,.merch:has(.gift11) h3,.treasure:has(.gift11) h2,.equipHead b,.pop11 h2{font-family:TalSerif,Road11,'Malgun Gothic',sans-serif}
+.selection .resume,.hud .bottom,.stall .equipHead,.result,.settings11,.entry,.intro11 small{font-family:TalSans,Road11,sans-serif}
+.festival11:has(.mask:only-child){grid-template-columns:minmax(125px,48%);justify-content:center}
+.travel11 .art,.stamp11 .art{display:inline-block}
+#say11,.last11,.pop11,.settings11{font:700 16px/1.4 TalSans,Road11,'Malgun Gothic',sans-serif;word-break:keep-all}
+#say11{position:fixed;display:flex;align-items:center;gap:10px;width:max-content;max-width:min(89vw,460px);left:50%;transform:translateX(-50%);z-index:8;padding:6px 17px 6px 8px;background:linear-gradient(#fffdf0,#ffebba);color:#4b2a15;border-radius:15px;border:2px solid #61320e;box-shadow:0 0 0 2px #fae9a9 inset,0 4px #64210aaa,0 6px 14px #54250b55;pointer-events:none;animation:say11 .2s both}
+#say11:after{content:'';position:absolute;bottom:-9px;left:calc(50% - 7px);width:13px;height:13px;border:2px solid #61320e;border-top:0;border-left:0;background:#ffebba;transform:rotate(45deg)}
+#say11 .art{width:48px}#say11 small,#say11 b{display:block}#say11 small{font-size:12px;color:#a22d13}
+.choose11{top:max(74px,14vh)}.battle11{bottom:23%}
+@keyframes say11{from{opacity:.5;transform:translate(-50%,6px) scale(.93)}}
+.last11{color:#006651;margin-bottom:-5px}
+.settings11{width:100%;text-align:center;color:#693111;font-size:14px;margin-top:12px}
+.settings11 summary{cursor:pointer;color:#136457;list-style:inside;padding:9px;border:1px solid #b98b48;border-radius:9px;background:#f6deb3}
+.settings11 div{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin:9px 0}
+.settings11 button{padding:10px 14px;border:1px solid #ab7643;border-radius:8px;background:#fff1ce}
+.settings11 button:nth-child(2){color:#a32a17}
+.pop11{padding:26px 22px;position:fixed;margin:auto;border:3px solid #5c270b;box-shadow:inset 0 0 0 3px #ffd886,inset 0 0 0 5px #b87938,0 7px #571f0c,0 20px 50px #30130066;background:linear-gradient(#fff8d7,#ffe9b5);text-align:center;color:#50200e;border-radius:22px;width:min(92%,404px);overflow:auto;max-height:91dvh}
+.pop11::backdrop{background:#2d1406ac;backdrop-filter:blur(3px)}
+.pop11 h2{font-size:25px;line-height:1.35;margin:13px 0 6px}
+.pop11 p{margin:11px auto 18px;max-width:310px}
+.pop11 button{min-height:48px;min-width:110px;padding:9px 20px;font-size:17px}
+.pop11 .actions{gap:11px}
+.pop11 .cap11{display:inline-block;border-radius:25px;background:#0e6051;color:#fff1af;box-shadow:0 2px 0 #553013,inset 0 0 0 1px #f6cf72;padding:7px 19px;letter-spacing:.03em}
+.pop11.reveal11{background:radial-gradient(circle at 50% 49%,#fffdf0,#ffe8a6 61%,#f4ab58);width:min(89%,376px);isolation:isolate;animation:surprise11 .48s both}
+.pop11.red11{background:radial-gradient(circle at 50% 46%,#fff4aa 0%,#ee7431 27%,#b11c15 61%,#7c1210);color:#fff7d8;text-shadow:0 2px 2px #602112}
+.pop11 .hero11{display:grid;place-items:center;margin:12px 0;position:relative;isolation:isolate}
+.pop11 .hero11:before{content:'';position:absolute;z-index:-1;inset:-15px 0;background:repeating-conic-gradient(#fff9b963 0 8deg,transparent 8deg 18deg);mask-image:radial-gradient(closest-side,#000,transparent)}
+.hero11 .art{width:min(56vw,226px,28vh);filter:drop-shadow(0 5px 2px #77300b62);animation:popart11 .64s both}
+.pop11.reveal11>b{display:block;font:900 26px TalSerif,Road11,sans-serif}
+.pop11.reveal11 p{margin:4px 0 17px;line-height:1.46;font-size:16px}
+.red11 h2{font-size:clamp(34px,10.6vw,47px);letter-spacing:-.04em;line-height:1.12;color:#fff7c3;text-shadow:0 3px #681c08,0 4px #631709,0 0 21px #fc9403}
+.red11 .primary{background:linear-gradient(#fff6a8,#ffba3d);border-color:#853409;color:#74240b;box-shadow:0 4px #681e0c,inset 0 0 0 2px #fff6bf;text-shadow:0 1px #fff7a6}
+.spark11{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2}
+.spark11 i{position:absolute;left:50%;top:50%;width:12px;height:17px;transform:translate(-50%,-50%);background:#fff696;clip-path:polygon(50% 0,61% 36%,100% 50%,61% 63%,50% 100%,39% 63%,0 50%,39% 36%);animation:flare11 1.7s calc(.04s * var(--n)) infinite both}
+@keyframes flare11{0%{opacity:0;transform:rotate(calc(25.7deg * var(--n))) translateY(88px) scale(.2)}32%{opacity:1}100%{opacity:0;transform:rotate(calc(25.7deg * var(--n))) translateY(186px) scale(1.5)}}
+@keyframes surprise11{0%{transform:scale(.66);opacity:0}60%{transform:scale(1.04)}}
+@keyframes popart11{0%,15%{transform:translateY(36px) scale(.33) rotate(-14deg);opacity:0}60%{transform:translateY(-8px) scale(1.11) rotate(5deg)}}
+@media(max-width:760px){
+ #say11{font-size:14px;padding-right:12px;gap:7px}#say11 .art{width:39px}
+ #say11 small{font-size:11px}.choose11{top:12vh}.battle11{bottom:24%}
+ .pop11 p,.last11{font-size:14px}.pop11 h2:not(.red11 h2){font-size:22px}.pop11{padding:22px 15px}
+ .result:has(.last11){gap:13px}.result .last11{margin-bottom:0}
+ .settings11{font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){#say11,.pop11.reveal11,.hero11 .art,.spark11 i{animation:none}.spark11{display:none}}
+
+.next11{font:700 13px/1.4 TalSans,Road11,sans-serif;color:#084e48;word-break:keep-all}
+.result .award11{margin:0}
+@media (max-width:760px){.result:has(.last11){padding-block:24px;gap:11px}.result:has(.last11)>.art{width:115px}.result:has(.last11) .summary{margin:0}}
+
