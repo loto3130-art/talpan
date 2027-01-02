@@ -365,16 +365,20 @@ class Stage {
    for(const ev of r.plus11.feverBeatLog||[]){
     if(ev.seq<=this._sinSeen)continue
     this._sinSeen=ev.seq
-    const col=styleCol[ev.style]||'#ff941c'
-    const dur=ev.beat===4?0.72:ev.beat===0?0.62:0.46
-    this._sinWaves.push({x:ev.x,y:ev.y,r0:ev.beat===0?38:28,r1:Math.min(520,ev.radius||260),life:dur,max:dur,col,lw:ev.beat===4?12:ev.beat===0?10:6})
-    if(Array.isArray(ev.cleared)){
-     for(const pt of ev.cleared.slice(0,8))this._sinWaves.push({x:pt.x,y:pt.y,r0:6,r1:46,life:0.34,max:0.34,col:'#fff3a8',lw:4})
+    const wn=ev.weaponName||''
+    const col=wn.includes('복숭아')?'#ff6f91':(styleCol[ev.style]||'#ff941c')
+    const dur=ev.beat===4?0.80:ev.beat===0?0.68:0.50
+    this._sinWaves.push({x:ev.x,y:ev.y,r0:ev.beat===0?42:30,r1:Math.min(540,ev.radius||280),life:dur,max:dur,col,lw:ev.beat===4?15:ev.beat===0?12:7})
+    if(ev.beat===0||ev.beat===4){
+     this._sinWaves.push({x:ev.x,y:ev.y,r0:16,r1:Math.min(390,(ev.radius||280)*0.72),life:dur*0.78,max:dur*0.78,col:'#fff2a6',lw:ev.beat===4?9:6})
     }
-    this._sinFlash=ev.beat===4?0.34:ev.beat===0?0.28:0.14
-    this._sinFlashCol=ev.beat===4?'255,96,52':ev.beat===2?'255,214,102':'255,190,64'
-    this._sinBanner=ev.beat===4?1.35:ev.beat===0?0.95:0.72
-    this._sinLabel=ev.beat===0?'신명 한판!':ev.beat===1?'덩!':ev.beat===2?'기덕! '+(styleNm[ev.style]||''):ev.beat===3?'쿵!':'더러러러!'
+    if(Array.isArray(ev.cleared)){
+     for(const pt of ev.cleared.slice(0,12))this._sinWaves.push({x:pt.x,y:pt.y,r0:6,r1:52,life:0.36,max:0.36,col:'#fff3a8',lw:4.5})
+    }
+    this._sinFlash=ev.beat===4?0.42:ev.beat===0?0.34:ev.beat===2?0.22:0.16
+    this._sinFlashCol=wn.includes('복숭아')?'255,118,152':ev.beat===4?'255,88,44':ev.beat===2?'255,214,102':'255,190,64'
+    this._sinBanner=ev.beat===4?1.45:ev.beat===0?1.05:0.78
+    this._sinLabel=ev.beat===0?(wn?`신명 · ${wn}!`:'신명 한판!'):ev.beat===1?'덩! 일제 폭주!':ev.beat===2?(wn?`기덕! ${wn} 폭주`:'기덕! '+(styleNm[ev.style]||'')):ev.beat===3?'쿵! 흡인·폭주':(wn?`더러러러! ${wn}`:'더러러러!')
     this._sinSub=ev.beat===0&&ev.removed>0?`적탄 ${ev.removed}발 소거!`:ev.beat===4?(ev.coins>0?`엽전 ${ev.coins}개 비!`:''):''
     this._sinCol=ev.beat===4?'#c8231a':ev.beat===2?col:'#a82a18'
     playBeat(ev)
@@ -428,7 +432,10 @@ class Stage {
    const beat=act?(x.jangdan||0):0
    const pulse=rdy?.65+.35*Math.sin(t*10):1
    c.save()
-   const gw=132,gh=7,gx=this.w/2-gw/2-18,gy=this.h-(this.w<=760?96:104)
+   const beltEl=document.querySelector('.bottom')
+   const beltRect=beltEl&&beltEl.getBoundingClientRect?beltEl.getBoundingClientRect():null
+   const safeTop=(beltRect&&beltRect.height>0&&beltRect.top<this.h)?beltRect.top:(this.h-(this.w<=760?116:104))
+   const gw=136,gh=8,gx=this.w/2-gw/2-16,gy=Math.max(96,Math.round(safeTop-24))
    c.fillStyle='rgba(36,20,12,0.72)';c.beginPath();c.roundRect?c.roundRect(gx-2,gy-2,gw+4,gh+4,6):c.rect(gx-2,gy-2,gw+4,gh+4);c.fill()
    c.fillStyle=act?'#ff6e30':rdy?`rgba(255,222,74,${pulse.toFixed(2)})`:'#f5bf42';c.beginPath();c.roundRect?c.roundRect(gx,gy,gw*frac,gh,4):c.rect(gx,gy,gw*frac,gh);c.fill()
    c.strokeStyle=act||rdy?'rgba(255,232,140,0.95)':'rgba(255,228,158,0.45)';c.lineWidth=1;c.strokeRect(gx-1,gy-1,gw+2,gh+2)
