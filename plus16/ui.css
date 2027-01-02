@@ -51,8 +51,10 @@
 .t16-next-btns button.primary16{border-color:#a82415;background:linear-gradient(#e04d2d,#b52616);color:#fff9df}
 
 @media (max-width:760px){
- .t16-start{padding:8px 9px;gap:6px;margin-bottom:6px}
- .t16-chip{font-size:11px;padding:5px 8px}
+ .t16-start{padding:6px 8px;gap:4px;margin:0;border-radius:11px}
+ .t16-row{gap:4px}
+ .t16-chip{font-size:10.5px;padding:4px 7px}
+ .t16-hint{font-size:10.5px;line-height:1.2}
  .t16-evos{grid-template-columns:1fr}
  .t16-cards{grid-template-columns:1fr;gap:8px}
  .t16-card{padding:10px 11px;gap:4px}
