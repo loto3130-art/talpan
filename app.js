@@ -320,7 +320,10 @@ if(gateEl){
  gateEl.addEventListener('click',ev=>{if(ev.target.closest&&ev.target.closest('#gateBgm'))return;gateEnter()})
  gateBgmBtn.addEventListener('click',gateBgmToggle)
 }else root.removeAttribute('inert')
-function start(){Tutorial.beginRun(1);active=true;paused=false;close();game.start(selected,risk)}
+function start(){
+ if(window.Tal16UI){const ck=window.Tal16UI.planStart(game,selected,risk);if(ck&&!ck.ok){toast(ck.reason==='locked'?'잠긴 항목이 있어요':'시작 조건을 확인해 주세요');return}}
+ Tutorial.beginRun(1);active=true;paused=false;close();if(window.Tal16Render)window.Tal16Render.reset();game.start(selected,risk)
+}
 function sign(good,txt){return '<div class="trait '+(good?'pro':'con')+'">'+ico(good?'plus':'minus')+'<span>'+txt+'</span></div>'}
 function traits(m){return sign(true,m.good)+sign(true,m.skill)+sign(false,m.bad)}
 function select(){
@@ -338,7 +341,7 @@ function select(){
  '<div class="traits">'+traits(m)+(opened?'':'<div class="condition">'+ico('lock')+m.unlock[0]+'</div>')+'</div></div>'+
  '<div class="ready"><div class="danger">'+round('riskDown','left','위험도 낮추기')+btn('riskInfo','<small>위험도</small><b>'+risk+' · '+R[risk].name+'</b>','risk')+round('riskUp','right','위험도 높이기')+'</div>'+
  btn('start',opened?'한판 시작 '+ico('next'):ico('lock')+' 미해금','primary big','',!opened)+'</div>'+
- (temp?btn('resumeSave',ico('roll')+' '+M[temp.id].name+' · '+temp.wave+'마당 이어하기','resume wood'):'')+'</div>'+Tutorial.selectChip()+'<small class="ver">TALPAN &nbsp; v1.5.1</small></section>'
+ (temp?btn('resumeSave',ico('roll')+' '+M[temp.id].name+' · '+temp.wave+'마당 이어하기','resume wood'):'')+'</div>'+Tutorial.selectChip()+'<small class="ver">TALPAN &nbsp; v1.6.0-p1</small></section>'
 }
 function progressHTML(m){if(!m.unlock)return '기본 탈';let [t,k,n]=m.unlock;return t+' ('+Math.min(n,game.b[k]||0)+'/'+n+')'}
 function belt(shop=false){
@@ -395,7 +398,7 @@ function screen(){
  let r=game.r,phase=active?r?.mode:'menu'
  root.className=phase;document.body.dataset.mode=phase;root.scrollTop=0;close();resetInput()
  if(phase==='fight'){hud();stage.resetClones();stage.draw(null)}
- else if(phase==='shop')shop()
+ else if(phase==='shop'){if(!window.Tal16UI?.skillScreen(game,root))shop()}
  else if(phase==='level'||phase==='chest')reward()
  else if(phase==='win'||phase==='loss')ending()
  else select()
@@ -449,6 +452,7 @@ function shop(){
  root.innerHTML='<section class="stall"><div class="shopbar">'+round('leave','home','저장 후 탈 선택')+title('장터 상점')+'<div class="shopBtns">'+btn('dualSets','계열찾기','wood')+btn('build',ico('stat')+'능력치','wood')+'</div></div>'+
  '<div class="ledger"><div><b>'+r.wave+' 마당 완수</b><small>처치 '+r.roundKills+'  ·  수입 '+r.roundGold+'냥</small></div><div class="wallet"><span>'+ico('heart')+Math.ceil(r.p.hp)+' / '+r.s.hp+'</span>'+cash(r.money)+'</div></div>'+
  pinBar+
+ (window.Tal16UI?window.Tal16UI.shopBar(game):'')+
  (r.id===11?'<small class="hpNotice">무당탈은 구매 시 최대 체력을 바칩니다</small>':'')+
  '<div class="offers">'+r.offers.map(offer).join('')+'</div><div class="trade">'+btn('reroll',ico('roll')+'새로고침 '+(free?'무료':cash(game.rollCost())),'wood reroll')+'</div>'+
  '<div class="scroll equip"><div class="equipHead"><b>'+m.name+' <small>Lv. '+r.lv+'</small></b><span>무기 '+r.arms.length+' / '+m.slots+'</span></div>'+belt(true)+
@@ -468,7 +472,7 @@ function ending(){
  let r=game.r,win=r.mode==='win'
  root.innerHTML='<section class="result paper">'+title(win?'대단원':'판 종료')+art('m',r.id)+'<h2>'+(win?'스무 마당을 평정했습니다!':r.wave+'마당에서 쓰러졌습니다')+'</h2>'+
  '<p>'+M[r.id].name+' · 위험도 '+r.risk+' · Lv. '+r.lv+'</p><div class="summary"><span>처치<b>'+r.kills+'</b></span><span>획득 엽전<b>'+r.earned+'</b></span><span>합성<b>'+r.merges+'</b></span></div>'+
- (r.unlocked.length?'<p>새로 해금한 보상<br>'+r.unlocked.join(' · ')+'</p>':'')+'<div class="actions">'+btn('home','탈 고르기','wood')+btn('retry','다시 한판','primary')+'</div></section>'
+ (r.unlocked.length?'<p>새로 해금한 보상<br>'+r.unlocked.join(' · ')+'</p>':'')+(window.Tal16UI?window.Tal16UI.resultBar(game):'')+'<div class="actions">'+btn('home','탈 고르기','wood')+btn('retry','다시 한판','primary')+'</div></section>'
 }
 function infoCard(o,index=-1,back='close'){
  let isW=o.type==='w',w=isW?W[o.id]:I[o.id],r=game.r,f=F[w.f],equipped=index>=0,max=isW&&o.t===3
@@ -559,16 +563,16 @@ function record(i){
  windowBox('<div class="detail">'+art(({m:'m',e:'foes',i:'goods',w:'arms'})[k],i)+'<h2>'+a.name+'</h2>'+text+'</div>','','book')
 }
 function settings(){
- windowBox('<h2>설정</h2><p>탈판 · v1.5.1</p><div class="pauseList">'+
+ windowBox('<h2>설정</h2><p>탈판 · v1.6.0-p1</p><div class="pauseList">'+
   ['bgm','sound','numbers','shake'].map((k,i)=>btn(k,['배경음','효과음','피해 숫자','화면 흔들림'][i]+'　'+(game.b[k]?'켜짐':'꺼짐'),'plain')).join('')+
   btn('tutReplay','초보 길잡이 다시 켜기','plain')+
-  btn('reload','최신 버전 새로받기 (v1.5.1)','plain')+
+  btn('reload','최신 버전 새로받기 (v1.6.0-p1)','plain')+
   btn('close','닫기','primary')+'</div>','paused','close')
 }
 function pause(){
  paused=true;resetInput();save()
  windowBox('<h2>잠시 쉬어가기</h2><p>'+game.r.wave+'마당 · '+M[game.r.id].name+'</p><div class="pauseList">'+btn('continue','계속하기','primary')+btn('build',ico('stat')+'능력치와 보관함','wood')+
-  ['bgm','sound','numbers','shake'].map((k,i)=>btn(k,['배경음','효과음','피해 숫자','화면 흔들림'][i]+'　'+(game.b[k]?'켜짐':'꺼짐'),'plain')).join('')+btn('reload','최신 버전 새로받기 (v1.5.1)','plain')+btn('leave','저장 후 탈 선택','wood')+'</div>','paused','continue')
+  ['bgm','sound','numbers','shake'].map((k,i)=>btn(k,['배경음','효과음','피해 숫자','화면 흔들림'][i]+'　'+(game.b[k]?'켜짐':'꺼짐'),'plain')).join('')+btn('reload','최신 버전 새로받기 (v1.6.0-p1)','plain')+btn('leave','저장 후 탈 선택','wood')+'</div>','paused','continue')
 }
 function guide(){
  windowBox('<h2>놀이 방법</h2><div class="rules">'+[
@@ -635,6 +639,7 @@ function go(cmd){
  }
 }
 document.addEventListener('click',ev=>{
+ if(window.Tal16UI&&window.Tal16UI.handleClick(ev,game,{select:()=>select(),screen:()=>screen(),save,play,toast,retry:()=>start()}))return
  let b=ev.target.closest('button[data-go]');if(b&&!b.disabled)go(b.dataset.go)
  else if(ev.target===layer)go(layer.querySelector('.x')?.dataset.go||'close')
 })
@@ -684,6 +689,15 @@ function loop(t){
    changed:r=>{game.r=null;temp=r;selected=r?.id??0;tab=selected/6|0;risk=r?.risk??0;page=0;bookView="m";close();select()},
    save
  }))
+ // v1.6.0-p1: TalUI11 래퍼 뒤에도 시작 모드/진화 예약 바가 항상 표시되도록 보장
+ const _sel11=select
+ select=function(){
+  _sel11()
+  if(window.Tal16UI){
+   const rdy=root.querySelector('.ready')
+   if(rdy&&!root.querySelector('.t16-start'))rdy.insertAdjacentHTML('beforebegin',window.Tal16UI.startBar(game,selected))
+  }
+ }
 Tutorial.init({toast});screen()
 stage.images.then(()=>{document.documentElement.dataset.ready='yes';requestAnimationFrame(loop)})
 })()

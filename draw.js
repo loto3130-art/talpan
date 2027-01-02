@@ -103,6 +103,9 @@ class Stage {
    c.restore();this.label('!',x,y-s*.6,36,'#ffef93','#b9271e')
   }
   this.disc(x,y+s*.38,s*.37,s*.108,'#7b411f52')
+  if(e.id===30&&window.Tal16Render?.drawLanternBoss){
+   window.Tal16Render.drawLanternBoss(c,e,t);return
+  }
   if(elite)this.glow(x,y,s*.77,e.id>=26?'#ff4a2a90':'#ffbc33b0')
   if(e.curse>0)this.disc(x,y,s*.5,s*.5,null,'#a94ebf',2.4)
   let bounce=Math.abs(Math.sin(a))*(e.id===9?19:e.stun>0?0:5)
@@ -253,7 +256,8 @@ class Stage {
   let wt=now/1000
   const forced=window.__talpanMap
   const wv=r.wave||1
-  const zoneKey=(forced&&forced!=='auto')?forced:(wv<=5?'yard':wv<=10?'bamboo':wv<=15?'night':'snow')
+  const reg16=r.plus16?.region
+  const zoneKey=(forced&&forced!=='auto')?forced:(reg16||(wv<=5?'yard':wv<=10?'bamboo':wv<=15?'night':'snow'))
   const zoneMeta={
    yard:{im:this.tex.yard.im,bg:'#eaba77',ring:'rgba(118,62,24,0.16)',dash:'rgba(255,239,190,0.22)',name:'장터 마당'},
    bamboo:{im:this.extraYards.bamboo||this.tex.yard.im,bg:'#dfa462',ring:'rgba(76,94,38,0.18)',dash:'rgba(255,228,162,0.26)',name:'노을 대나무숲'},
@@ -399,9 +403,11 @@ class Stage {
   if(boss&&(Math.abs(boss.x-cam.x)>cam.w*.5||Math.abs(boss.y-cam.y)>cam.h*.5)){
    let dx=boss.x-cam.x,dy=boss.y-cam.y,f=Math.min((cam.w/2-42)/Math.abs(dx),(cam.h/2-146)/Math.abs(dy))
    let x=cam.x+dx*f,y=cam.y+dy*f
-   this.disc(x,y,29,29,'#fff1d5','#c13422',4);this.sprite('foes',boss.id,x,y,51)
+   this.disc(x,y,29,29,'#fff1d5','#c13422',4);if(boss.id===30)this.label('등',x,y,20,'#ff6a2b','#3d160b');else this.sprite('foes',boss.id,x,y,51)
   }
+  if(window.Tal16Render?.drawWorld)window.Tal16Render.drawWorld(c,r,dt)
   c.restore()
+  if(window.Tal16Render?.drawScreen)window.Tal16Render.drawScreen(c,this.w,this.h,dt)
   if(r.plus11&&r.plus11.fever>0&&r.mode==='fight'){
    const pulse=.14+.09*Math.sin(t*12)
    const fg=c.createRadialGradient(this.w/2,this.h/2,Math.min(this.w,this.h)*.28,this.w/2,this.h/2,Math.max(this.w,this.h)*.62)

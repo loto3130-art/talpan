@@ -49,7 +49,7 @@ class Game{
   for(let a of r.arms)this.seen('w',a.id)
   this.refresh();this.begin();return true
  }
- resume(r){this.r=r;this.fx=[];this.float=[];this.cam.x=r.p.x;this.cam.y=r.p.y;this.refresh()}
+ resume(r){if(r.gold==null||!Number.isFinite(r.gold))delete r.gold;this.r=r;this.fx=[];this.float=[];this.cam.x=r.p.x;this.cam.y=r.p.y;this.refresh()}
  begin(){
   let r=this.r,p=r.p,cfg=V[r.wave-1]
   this.float=[];this.fx=[]
@@ -64,9 +64,11 @@ class Game{
   if(r.id===14)this.heal(Math.floor(r.money/20))
   r.arms.forEach((a,i)=>Object.assign(a,{wait:.3+.15*i,pulse:0,angle:0}))
   if(r.id===4)for(let side of [-1,1])r.tools.push({x:p.x+side*135,y:p.y-36,id:20,wait:.2,life:999,base:17+r.wave*2,reach:435,rad:0})
-  if(cfg.chief!=null)this.spawn(cfg.chief,p.x,p.y-318)
-  for(let i=0;i<Math.min(7+r.wave,20);i++){
-    let a=(i+.3)*TAU/Math.min(7+r.wave,20),dist=265+this.rand()*200
+  if(cfg.chief!=null&&!cfg.showOnly)this.spawn(cfg.chief,p.x,p.y-318)
+  if(r.plus16)D.v16.begin(this)
+  const pack=r.plus16?.bossStage?D.v16.tour.budget(r,20):Math.min(7+r.wave,20)
+  for(let i=0;i<pack;i++){
+    let a=(i+.3)*TAU/pack,dist=265+this.rand()*200
     this.spawn(this.pick(cfg.pool),p.x+Math.cos(a)*dist,p.y+Math.sin(a)*dist,.42+this.rand()*.4)
   }
   this.emit('begin')
@@ -178,7 +180,11 @@ class Game{
  finish(){
   const r=this.r,b=this.b
   if(r.mode!=='fight')return
-  if(r.en.some(e=>!e.dead&&e.id>=26)){r.over=true;return}
+  if(r.en.some(e=>!e.dead&&(e.id===26||e.id===27))){r.over=true;return}
+  if(r.plus16?.night){
+   if(r.plus16.bossStage&&r.left>0)return
+   D.v16.tour.close(this)
+  }
   if(r.id===9){let n=r.en.filter(e=>!e.dead).length;this.earn(n);this.experience(n*2)}
   // 마당 종료 시 바닥에 남은 엽전은 절반만 거둔다. 나머지 절반은 직접 주워야 한다. 보물 상자는 그대로 챙긴다.
   let left=0;for(let d of r.drops)if(!d.taken&&!d.chest)left+=d.value
@@ -199,7 +205,7 @@ class Game{
   if(r.wave===20){this.high('best',r.risk);this.count('wins');this.end(true)}
   else this.advance()
  }
- end(win){this.r.mode=win?'win':'loss';this.check();this.emit('end',win)}
+ end(win){this.r.mode=win?'win':'loss';this.check();if(this.r.plus16)D.v16.end(this,win);this.emit('end',win)}
  // 짧은 히트스톱. 연달아 터져 렉처럼 보이지 않게 쿨다운을 둔다.
  freeze(t,kill=false,fever=false){
   const r=this.r;if(!r||r.mode!=='fight'||(r.over&&!fever))return
@@ -244,7 +250,11 @@ class Game{
   let v=p.hp+n*pct(r.s.heal);p.hp=Math.min(v,r.s.hp)
   if(r.id===18){r.excess+=v-p.hp;if(r.excess>=6){r.excess-=6;this.spokes(6,14+r.wave*2,27,'curse')}}
  }
+ taxDrop(e){
+  this.r.drops.push({x:e.x,y:e.y,value:1,t:this.r.clock,magnet:true,feverTax:true})
+ }
  collect(d){
+  if(!d||d.taken)return
   let r=this.r;d.taken=true
   if(d.chest){r.loot++;this.emit('chime');return}
   this.earn(d.value,true);this.experience(.38*d.value)
@@ -265,9 +275,10 @@ class Game{
    r.drops.push({x:e.x,y:e.y,value:v,t:r.clock})
    if(e.id>=20||this.rand()<.004+Math.min(.01,s.luck*.00009))r.drops.push({x:e.x+18,y:e.y-13,chest:true,t:r.clock})
   }
+  if(e.id===30&&r.plus16?.bossStage)D.v16.tour.defeat(this,e)
   if(E[e.id].ai==='split'&&r.en.length<118)for(let k of [-1,1])this.spawn(0,e.x+k*28,e.y,.35)
   if(r.id===19&&r.kills%10===0)this.earn(4)
-  if(r.id===17&&r.kills%12===0){
+  if(!this.extra16&&r.id===17&&r.kills%12===0){
    let top=r.en.filter(t=>!t.dead&&t.born<=0).sort((a,b)=>b.hp-a.hp)[0]
    if(top)this.splash(top,120,42+5*r.wave,'fire')
   }
@@ -291,7 +302,11 @@ class Game{
    e.kx+=Math.cos(a)*v;e.ky+=Math.sin(a)*v
    this.effect('hit',e,crit?45:29,crit?'#ffb022':'#fff4ad',.19,a)
    if(s.steal>0||fx==='leech'&&r.id!==29||r.id===28&&!r.moon)this.heal(Math.min(val,16)*(s.steal+(fx==='leech'&&r.id!==29?3:0)+(r.id===28&&!r.moon?12:0))*.01)
-   if(fx==='tax'&&this.rand()<.09&&r.taxTime<=r.clock){this.earn(1,true);r.taxTime=r.clock+.65}
+   if((fx==='tax'||fx==='feverTax')&&this.rand()<.09&&r.taxTime<=r.clock){
+    if(fx==='feverTax')this.taxDrop(e)
+    else this.earn(1,true)
+    r.taxTime=r.clock+.65
+   }
    if(['fire','curse','slow','stun'].includes(fx)){
     let apply=t=>{t[fx]=fx==='fire'?2.1:fx==='stun'?t.id<20?.48:0:1.85;if(fx==='fire')t.burn=Math.max(t.burn||0,Math.round((3+val*.14)*pct(s.flame)))}
     apply(e)
@@ -349,39 +364,44 @@ class Game{
   let reach=w.range*pct(s.reach)*(w.melee||m==='ring'?area:1)
   let target=this.near(p,reach+16)
   if(!target&&!tool){a.wait=.06;return}
+  const quick=!!r.plus16&&D.v16.quick(r)
   let aim=target?ang(p,target):r.clock,base=this.damage(w,a.t)
   let boost=s.haste+(r.id===20&&r.combo>0?70:0)+(r.id===24&&tool&&r.rest>.12?70:0)+(r.id===29?Math.floor(10*p.hp/s.hp)*5:0)
   a.wait=w.cd*(1-a.t*.055)/pct(boost);a.pulse=.23;a.angle=aim
   let orb=r.clock*1.37+TAU*idx/r.arms.length,origin={x:p.x+Math.cos(orb)*62,y:p.y+Math.sin(orb)*62}
   if(w.melee){
    if(m==='swing'){
-    this.splash(target,w.n*area,base,w.fx,'#ffbc39','smash')
+    this.splash(target,w.n*area*(quick?1.15:1),base,w.fx,'#ffbc39','smash')
    }else{
+    if(quick&&m==='spin')reach*=1.15
     this.effect(m,p,reach,'#fff8b3',.24,aim)
     for(let e of r.en)if(!e.dead&&!e.charm&&d2(p,e)<(reach+e.r)**2){
      let diff=ang(p,e)-aim
-     if(m==='spin'||m==='slash'&&Math.cos(diff)>-.08||m==='stab'&&Math.cos(diff)>0&&Math.abs(Math.sin(diff))*Math.sqrt(d2(p,e))<e.r+36*area)this.hurt(e,base,p,w.fx,1.45)
+     if(m==='spin'||m==='slash'&&Math.cos(diff)>(quick?Math.cos(Math.acos(-.08)+Math.PI/12):-.08)||m==='stab'&&Math.cos(diff)>0&&Math.abs(Math.sin(diff))*Math.sqrt(d2(p,e))<e.r+36*area+(quick?Math.sqrt(d2(p,e))*Math.tan(Math.PI/12):0))this.hurt(e,base,p,w.fx,1.45)
     }
    }
-  }else if(m==='ring')this.splash(p,reach,base,w.fx,'#26b4ab')
+  }else if(m==='ring')this.splash(p,reach*(quick?1.15:1),base,w.fx,'#26b4ab')
   else if(m==='chain'){
    let t=target,q=origin,skip=[]
-   for(let i=0;t&&i<w.n+a.t;i++){
+   for(let i=0;t&&i<w.n+a.t+Number(quick);i++){
     this.effect('chain',q,0,'#87fbf8',.18,0,t);this.hurt(t,base,q,w.fx);skip.push(t.uid);q=t;t=this.near(q,205*area,skip)
    }
   }else if(tool){
    let spot=m==='trap'&&target?{x:target.x,y:target.y}:origin
-   r.tools.push(wall({...spot,id:w.id,base,reach,rad:w.n*area,life:(m==='trap'?9:5.8)*(r.id===24?1.85:1),wait:.12},20))
+   r.tools.push(wall({...spot,id:w.id,base,reach,...(quick?{quick16:1}:{}),rad:w.n*area*(quick&&m==='trap'?1.15:1),life:(m==='trap'?9:5.8)*(r.id===24?1.85:1),wait:.12},20))
    if(r.tools.length>45)r.tools.splice(r.id===4?2:0,1)
   }else{
    let n=(w.n>=10?1:w.n)+s.shots+(m==='burst'?2*a.t:0)
    let dir=ang(origin,target)
    for(let k=0;k<n;k++){
     let z=m==='burst'?aim+TAU*k/n:dir+(k-(n-1)/2)*.147
-    this.shot(origin,z,base,w.id,w.fx,reach+75,m,['toss','vortex'].includes(m)?15:w.id===31||w.id===39?1:0,w.n*area)
+    const n0=r.shots.length
+    this.shot(origin,z,base,w.id,w.fx,reach+75,m,(['toss','vortex'].includes(m)?15:w.id===31||w.id===39?1:0)+Number(quick),w.n*area)
+    if(r.plus16&&r.shots.length>n0&&m==='cash')r.shots[n0].arm16=w.id
    }
   }
   if(w.f===3&&r.id===26&&++r.beats%3===0)this.splash(p,232*area,28+r.wave*3,'stun','#e14529','lotus')
+  if(r.plus16)D.v16.arm(this,w,aim)
   this.emit(w.melee?'swipe':'fire')
  }
 
@@ -407,12 +427,17 @@ class Game{
    if(trap){this.splash(t,t.rad,t.base,w.fx,'#ffe088','smash');t.life=0}
    else{
     t.wait=(t.id===23?1.25:t.id===21?.55:.76)/(r.id===24&&r.rest>.12?1.7:1)
-    this.shot(t,ang(t,target),t.base,t.id===20?10:t.id===23?32:27,w.fx,t.reach+65,t.id===23?'bomb':'bolt',0,74)
+    this.shot(t,ang(t,target),t.base,t.id===20?10:t.id===23?32:27,w.fx,t.reach+65,t.id===23?'bomb':'bolt',t.quick16||0,74)
+    if(t.quick16)t.quick16=0
    }
   }
   r.tools=r.tools.filter(t=>t.life>0)
   for(let q of r.shots){
    q.life-=dt;q.age+=dt
+   if(q.batch16){
+    if(d2(q,p)<(dt*q.speed+8)**2){q.life=0;continue}
+    q.a=ang(q,p)
+   }
    if(q.mode==='seek'){let target=this.near(q,355,q.hit);if(target)q.a=ang(q,target)}
    if(q.mode==='toss'&&q.age>q.span){if(!q.back){q.hit=[];q.back=true}q.a=ang(q,p);if(d2(q,p)<22**2)q.life=0}
    q.x+=Math.cos(q.a)*q.speed*dt;q.y+=Math.sin(q.a)*q.speed*dt
@@ -420,11 +445,14 @@ class Game{
     if(e.born>0||e.dead||e.charm||d2(q,e)>(e.r+(q.mode==='vortex'?q.size:11))**2||q.hit.includes(e.uid))continue
     q.hit.push(e.uid)
     if(q.mode==='bomb'){this.splash(q,q.size,q.dmg,q.fx,'#ff8328','smash');q.life=0;break}
-    this.hurt(e,q.dmg,p,q.fx,.68);if(--q.pass<0){q.life=0;break}
+    if(r.plus16&&(q.extra16||q.arm16!=null))D.v16.impact(this,q,e)
+    else this.hurt(e,q.dmg,p,q.fx,.68)
+    if(--q.pass<0){q.life=0;break}
    }
   }
   r.shots=r.shots.filter(q=>q.life>0)
   for(let b of r.bad){
+   if(r.plus16?.night&&D.v16.tour.block(this,b))continue
    // 쿵 직후의 근거리 탄만 잠시 늦춘다. 원래 탄속과 장판 예고 시계는 유지한다.
    const slowBeat=r.plus11?.jangdan===3&&r.plus11.fever>1.52&&d2(b,p)<=440*440
    const stride=b.v*dt*(slowBeat?.45:1)
@@ -496,12 +524,13 @@ class Game{
    }
    e.x+=Math.cos(a)*v*dt;e.y+=Math.sin(a)*v*dt;wall(e)
    if(e.charm>0||e.tell>0)continue
-   if(dist<e.r+p.r+25&&r.id===10&&e.body<=0){
+   if(r.id===10&&dist<e.r+p.r+25+(r.plus16?D.v16.mane(r):0)&&e.body<=0){
     const rage=p.hp<=r.s.hp*.4;e.body=(rage ? .22 : .46)/this.tempo()
     this.hurt(e,(31+r.wave*7.4)*pct(r.s.damage)*pct(r.s.melee)*(rage?2:1),p,'push',.8)
     this.effect('hit',e,48,'#fe633c')
+    if(r.plus16)D.v16.body(this,e)
    }
-   if(!e.dead&&dist<e.r+p.r-4)this.hit(e.dmg,e)
+   if(!e.dead&&e.id!==30&&dist<e.r+p.r-4)this.hit(e.dmg,e)
    if(p.hp<=0)break
   }
   // 적 간격 유지 — 인접한 격자만 검사하여 다수의 적이 한 점에 포개지지 않게 한다.
@@ -572,14 +601,17 @@ class Game{
   if(r.next<=0&&r.left>0&&r.en.length<110){
    let count=1+Math.floor(this.rand()*Math.min(4,1+r.wave*.18))
    r.next=count/(cfg.rate*R[r.risk].rate*(1.06+Math.min(.55,r.wave*.036)+.32*r.clock/cfg.sec))
+   if(r.plus16?.bossStage)count=D.v16.tour.budget(r,count)
    while(count-->0)this.spawn(this.pick(cfg.pool))
   }
   // 피버는 전투 시계에만 적용한다. 상점, 미션, 기본 공격 속도 수치에는 섞이지 않는다.
+  if(r.plus16)D.v16.step(this,dt)
   const attackTime=dt*this.tempo()
   r.arms.forEach((a,i)=>{a.pulse-=dt;a.wait-=attackTime*(r.id===7&&i>=6?1.25:1);if(a.wait<=0)this.attack(a,i)})
   this.shots(dt);if(p.hp<=0)return
   this.foes(dt);if(p.hp<=0)return
   for(let d of r.drops){
+   if(d.taken)continue
    // 피니시 엽전은 떨어진 뒤 자동 회수한다. 보상과 수집 효과는 원래 collect()를 한 번만 거친다.
    if(d.rain15>0){
     d.rain15-=dt;d.y+=dt*335
