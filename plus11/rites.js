@@ -11,6 +11,32 @@
  const live=e=>!e.dead&&!e.charm&&e.born<=0&&e.hp>0
  const close=(e,p,range)=>(e.x-p.x)**2+(e.y-p.y)**2<=range*range
  const family=(tag,melee)=>tag===3?'drum':tag===2||tag===9?'spirit':melee?'blade':'coin'
+ function armScore(r,a){
+  const w=D.weapons[a.id],sc=D.scale[a.t]||1
+  const kind=w.f===3?r.s.music:w.f===2||w.f===9?r.s.magic:w.f===4?r.s.tool:w.melee?r.s.melee:r.s.range
+  const mul=Math.max(.45,(1+r.s.damage/100)*(1+(kind||0)/100))
+  const hits=Math.min(3.5,Math.max(1,(w.mode==='burst'||w.mode==='bolt'||w.mode==='chain'||w.mode==='seek')?(w.n||1)*.65:1))
+  const dpsFactor=Math.max(.8,Math.min(1.6,1/(w.cd||.8)))
+  return {a,w,dmg:w.dmg*sc*mul,score:w.dmg*sc*mul*hits*dpsFactor,style:family(w.f,w.melee),fx:w.fx||'',name:w.name}
+ }
+ function strongestArm(r){
+  if(!r.arms||!r.arms.length)return {a:null,w:null,dmg:28+4*r.wave,score:0,style:arrangement(r),fx:'push',name:r.id===10?'사자 포효':'신명',tier:0}
+  let best=null
+  for(const a of r.arms){
+   const cur=armScore(r,a)
+   if(!best||cur.score>best.score)best=cur
+  }
+  return {...best,tier:best.a.t||0}
+ }
+ function applyArmFx(g,r,ev,e,fx,origin){
+  if(!fx||!live(e))return
+  if(fx==='stun'&&e.id<20)e.stun=Math.max(e.stun,1.1)
+  else if(fx==='slow')e.slow=Math.max(e.slow||0,2.2)
+  else if(fx==='curse')e.curse=Math.max(e.curse||0,3.2)
+  else if(fx==='fire')e.burn=Math.max(e.burn||0,3.2)
+  else if(fx==='leech'&&r.p.hp<r.s.hp)r.p.hp=Math.min(r.s.hp,r.p.hp+1)
+  else if(fx==='tax'){ev.coins=(ev.coins||0)+1;r.gold+=1}
+ }
  function arrangement(r){
   const score={blade:0,coin:0,spirit:0,drum:0}
   const pref=({0:'coin',1:'blade',2:'spirit',3:'coin',4:'coin',5:'drum',9:'spirit',10:'blade',11:'spirit',22:'blade',26:'drum',31:'drum'})[r.id]
@@ -72,72 +98,110 @@
   for(const e of r.en)if(live(e)&&close(e,r.p,radius)){
    strike(g,ev,e,damage,r.p,fx,force)
    if(stun&&live(e)&&e.id<20)e.stun=Math.max(e.stun,stun)
+   if(ev.armFx)applyArmFx(g,r,ev,e,ev.armFx,r.p)
   }
  }
+ function fireAllArms(g,r,ev,power){
+  const p=r.p,arms=r.arms&&r.arms.length?r.arms:[]
+  if(!arms.length){ring(g,ev,275,power*.85,'push',1.6);g.effect('wave',p,275,colors[ev.style],.32);return}
+  for(let i=0;i<arms.length;i++){
+   const info=armScore(r,arms[i]),w=info.w,t=g.near(p,Math.max(260,w.range||340))
+   const a=t?angle(p,t):(facing(r)+i*tau/arms.length)
+   const dmg=Math.max(power*.45,info.dmg*1.35)
+   const col=colors[info.style]||'#ff941c'
+   if(w.melee||w.mode==='ring'){
+    const rad=Math.min(340,Math.max(190,(w.range||180)*1.35))
+    ev.radius=Math.max(ev.radius,rad)
+    for(const e of r.en)if(live(e)&&close(e,p,rad)){
+     strike(g,ev,e,dmg,p,info.fx||'push',1.4)
+     applyArmFx(g,r,ev,e,info.fx,p)
+    }
+    g.effect(w.mode==='ring'?'wave':'slash',p,rad,col,.28,a)
+   }else if(w.mode==='chain'){
+    let prev=p;const used=new Set()
+    for(let k=0;k<4;k++){
+     const e=nearest(r,prev,k?240:460,460,used)
+     if(!e)break
+     used.add(e.uid);strike(g,ev,e,dmg*.95,prev,info.fx||'fire',.5);applyArmFx(g,r,ev,e,info.fx,prev)
+     g.effect('chain',prev,0,col,.26,0,e);prev=e;ev.links++
+    }
+   }else{
+    const cnt=Math.min(5,Math.max(2,w.n||2))
+    for(let j=0;j<cnt&&r.shots.length<190;j++){
+     const ang=a+(j-(cnt-1)/2)*.24
+     g.shot(p,ang,dmg*.88,30,info.fx||'fire',Math.max(420,w.range||420),w.mode==='cash'?'cash':'bolt',2)
+     ev.shots++
+    }
+   }
+  }
+  ev.radius=Math.max(ev.radius,265)
+ }
  function detonate(g,r,ev,power){
-  // 타깃과 탄은 중심점 기준 340 안쪽만 선택한다. 지운 탄은 적탄 배열에서도 즉시 제거한다.
-  const p=r.p,shots=r.bad.filter(b=>b.life>0&&close(b,p,340))
-   .sort((a,b)=>dist(a,p)-dist(b,p)).slice(0,8)
+  // 타깃과 탄은 중심점 기준 360 안쪽만 선택한다. 지운 탄은 적탄 배열에서도 즉시 제거한다.
+  const p=r.p,shots=r.bad.filter(b=>b.life>0&&close(b,p,360))
+   .sort((a,b)=>dist(a,p)-dist(b,p)).slice(0,12)
   for(const b of shots)b.life=0
   if(shots.length)r.bad=r.bad.filter(b=>b.life>0)
   ev.removed=shots.length
   ev.cleared=shots.map(({x,y})=>({x,y}))
-  ring(g,ev,340,power,'push',3.25)
+  ring(g,ev,360,power*1.25,'push',3.5)
   for(const b of shots){
    const used=new Set()
    let prev=b
    ev.spirits++
    for(let j=0;j<2;j++){
-    const e=nearest(r,prev,j?205:681,340,used)
+    const e=nearest(r,prev,j?220:700,380,used)
     if(!e)break
-    used.add(e.uid);strike(g,ev,e,power*(j?.20:.40),prev,'',.12)
+    used.add(e.uid);strike(g,ev,e,power*(j?.28:.55),prev,ev.armFx||'',.2)
     g.effect('chain',prev,0,'#ffdf48',.28,0,e)
     ev.links++;prev=e
    }
-   g.effect('smash',b,38,'#ffb629',.27)
+   g.effect('smash',b,42,'#ffb629',.29)
   }
-  g.effect('lotus',p,340,'#ff4928',.42)
-  g.effect('spin',p,165,'#ffb520',.31,r.clock)
-  g.effect('wave',p,243,'#ffd84e',.35)
-  g.freeze(.064,true,true);r.shake=Math.max(r.shake,.23)
-  label(g,r,shots.length?'혼령 ×'+shots.length:names[ev.style],27,'#ffeb86',78)
+  g.effect('lotus',p,360,'#ff4928',.46)
+  g.effect('spin',p,195,'#ffb520',.33,r.clock)
+  g.effect('wave',p,280,'#ffd84e',.37)
+  g.freeze(.072,true,true);r.shake=Math.max(r.shake,.27)
+  label(g,r,shots.length?`혼령 ×${shots.length}!`:`${ev.weaponName||names[ev.style]}!`,28,'#ffeb86',78)
   sound(g,'swipe')
  }
  const facing=r=>r.mx||r.my?Math.atan2(r.my,r.mx):(r.p.dir<0?Math.PI:0)
  function variation(g,r,ev,power){
-  const p=r.p,col=colors[ev.style],target=g.near(p,600)
+  const p=r.p,col=colors[ev.style],target=g.near(p,640)
   const a=target?angle(p,target):facing(r)
+  const fx=ev.armFx||'fire'
   if(ev.style==='blade'){
-   ring(g,ev,312,power*.96,'fire',1.3)
-   g.effect('spin',p,315,col,.36,a)
-   g.effect('slash',p,230,'#ffb027',.26,a+Math.PI)
-   g.freeze(.032,true)
+   ring(g,ev,352,power*1.45,fx,1.8)
+   g.effect('spin',p,352,col,.40,a)
+   g.effect('slash',p,268,'#ffb027',.30,a+Math.PI)
+   g.freeze(.044,true)
   }else if(ev.style==='coin'){
-   ev.radius=565
-   for(let j=0;j<16&&r.shots.length<180;j++){
-    g.shot(p,a+j*tau/16,power*.78,29,'fire',565,'bolt',2)
+   ev.radius=620
+   for(let j=0;j<24&&r.shots.length<195;j++){
+    g.shot(p,a+j*tau/24,power*1.05,31,fx,620,ev.weaponName==='엽전탄'?'cash':'bolt',3)
     ev.shots++
    }
-   g.effect('wave',p,154,col,.28)
+   g.effect('wave',p,188,col,.32)
   }else if(ev.style==='spirit'){
-   ev.radius=490
+   ev.radius=520
    const used=new Set()
-   for(let k=0;k<2;k++){
+   for(let k=0;k<3;k++){
     let prev=p
-    for(let i=0;i<5;i++){
-     const e=nearest(r,prev,i?238:491,490,used)
+    for(let i=0;i<6;i++){
+     const e=nearest(r,prev,i?250:520,520,used)
      if(!e)break
-     used.add(e.uid);strike(g,ev,e,power*1.08,prev,'fire',.4)
-     g.effect('chain',prev,0,col,.32,0,e);g.effect('smash',e,28,col,.28)
+     used.add(e.uid);strike(g,ev,e,power*1.28,prev,fx,.5)
+     applyArmFx(g,r,ev,e,ev.armFx,prev)
+     g.effect('chain',prev,0,col,.34,0,e);g.effect('smash',e,32,col,.30)
      prev=e;ev.links++
     }
    }
-   g.effect('lotus',p,124,col,.26)
+   g.effect('lotus',p,152,col,.30)
   }else{
-   ring(g,ev,438,power*.8,'stun',.6,1.08)
-   for(const radius of [178,306,438])g.effect('wave',p,radius,col,.18+radius*.0006)
+   ring(g,ev,480,power*1.15,'stun',.9,1.5)
+   for(const radius of [190,335,480])g.effect('wave',p,radius,col,.20+radius*.0006)
   }
-  r.shake=Math.max(.12,r.shake)
+  r.shake=Math.max(.18,r.shake)
   sound(g,ev.style==='blade'?'swipe':ev.style==='coin'?'fire':ev.style==='drum'?'pop':'chime')
  }
  function gather(g,r,x,dt){
@@ -166,13 +230,15 @@
   }
  }
  function perform(g,r,x,beat){
-  const p=r.p,drum=x.feverStyle==='drum',col=colors[x.feverStyle]
-  // R4·R5는 적 밀집도가 높아 1회 피해만 조절한다. 타수·사거리·소거와 제어는 같다.
-  const pressure=1-.15*Math.max(0,r.risk-3)
-  const power=(36+4*r.wave)*pressure*Math.max(.90,Math.min(1.35,1+r.s.damage*.002))
+  const p=r.p,best=strongestArm(r),drum=x.feverStyle==='drum'||best.style==='drum',col=colors[x.feverStyle]||colors[best.style]
+  // v1.5.1: 보유 무기 중 가장 쎈 무기의 실제 피해와 특수효과(fx)를 신명 폭발에 직결한다.
+  const pressure=1-.10*Math.max(0,r.risk-3)
+  const basePower=(42+5*r.wave)*pressure*Math.max(.95,Math.min(1.5,1+r.s.damage*.003))
+  const power=Math.max(basePower,best.dmg*1.85*pressure)
   const before=r.kills,ev={
    seq:(x.feverBeatEvt?.seq||0)+1,cast:x.feverCount,wave:r.wave,time:r.clock,elapsed:timing[beat],
    beat,type:types[beat],style:x.feverStyle,label:cue[beat],x:p.x,y:p.y,
+   weaponName:best.name,armFx:best.fx,armTier:best.tier,
    radius:0,hits:0,damage:0,kills:0,castKills:0,removed:0,cleared:[],spirits:0,links:0,shots:0,coins:0,wards:0
   }
   if(beat===0&&r.id===11&&r.sacrifice>=12){
@@ -180,29 +246,29 @@
   }
   if(beat===0)detonate(g,r,ev,power)
   if(beat===1){
-   ring(g,ev,drum?325:245,power*.42,drum?'stun':'',.65)
-   g.effect('wave',p,ev.radius,col,.31)
-   r.shake=Math.max(.08,r.shake);sound(g,'pop')
+   fireAllArms(g,r,ev,power)
+   g.effect('wave',p,ev.radius,col,.34)
+   r.shake=Math.max(.14,r.shake);sound(g,'pop')
   }
   if(beat===2)variation(g,r,ev,power)
   if(beat===3){
-   const e=g.near(p,450)
+   const e=g.near(p,480)
    x.feverAim=e?angle(p,e):facing(r)
    x.feverRoll=0
-   ring(g,ev,drum?482:420,power*.50,'slow',.12)
-   g.effect('spin',p,ev.radius,col,.33,x.feverAim)
-   g.effect('lotus',p,125,'#ffc441',.30)
-   g.freeze(.041,true);r.shake=Math.max(.17,r.shake);sound(g,'swipe')
+   ring(g,ev,drum?500:445,power*.75,best.fx||'slow',.18)
+   g.effect('spin',p,ev.radius,col,.36,x.feverAim)
+   g.effect('lotus',p,142,'#ffc441',.32)
+   g.freeze(.046,true);r.shake=Math.max(.20,r.shake);sound(g,'swipe')
   }
   if(beat===4){
-   ring(g,ev,drum?475:390,power*2.25,'push',3.1,drum?.75:0)
-   for(const radius of [136,268,ev.radius])g.effect(radius===268?'spin':'lotus',p,radius,radius===268?col:'#ffb91b',.46,x.feverAim)
-   ev.coins=Math.min(8,4+Math.floor((r.kills-x.feverStartKills)/4))
+   ring(g,ev,drum?510:455,power*2.85,best.fx||'push',3.6,drum?1.1:.35)
+   for(const radius of [160,305,ev.radius])g.effect(radius===305?'spin':'lotus',p,radius,radius===305?col:'#ffb91b',.50,x.feverAim)
+   ev.coins=(ev.coins||0)+Math.min(10,5+Math.floor((r.kills-x.feverStartKills)/3))
    rain(r,ev.coins)
-   g.freeze(.078,true,true);r.shake=Math.max(.28,r.shake);sound(g,'chime')
-   if(ev.damage&&g.b.numbers)label(g,r,Math.round(ev.damage)+'!',46,'#ffdb39',140)
+   g.freeze(.090,true,true);r.shake=Math.max(.34,r.shake);sound(g,'chime')
+   if(ev.damage&&g.b.numbers)label(g,r,Math.round(ev.damage)+'!',52,'#ffdb39',145)
   }
-  if(beat>0)label(g,r,beat===2?names[ev.style]+'!':cue[beat],beat===4?32:24,beat===3?'#88fff0':'#ffef9e',78)
+  if(beat>0)label(g,r,beat===2?`${best.name} 폭주!`:beat===4?`${best.name} 대장단!`:cue[beat],beat===4?34:24,beat===3?'#88fff0':'#ffef9e',82)
   ev.kills=r.kills-before
   ev.castKills=r.kills-x.feverStartKills
   ev.damage=Math.round(ev.damage)
@@ -214,8 +280,9 @@
   const r=g?.r,x=r?.plus11
   if(!x||r.mode!=='fight'||!(r.p.hp>0)||x.fever>0||!(x.sinmyeong>=100))return false
   setup(r)
+  const best=strongestArm(r)
   x.fever=4;x.feverCount=(x.feverCount||0)+1;x.jangdan=0
-  x.feverStartKills=r.kills;x.feverStyle=arrangement(r);x.feverRoll=0;x.feverAim=0
+  x.feverStartKills=r.kills;x.feverStyle=best.style||arrangement(r);x.feverRoll=0;x.feverAim=0
   x.feverBeatLog=[]
   perform(g,r,x,0)
   return true
