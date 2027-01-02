@@ -3,52 +3,242 @@
  const tau=2*Math.PI,dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
  const angle=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x)
  const spirit=(r,txt)=>{const x=init(r);x.call=txt;x.until=r.clock+1.3}
- // v1.4.8 신명 한판. 처치·회피 사건만 충전하며 100 도달 시 수동 발동 대기 상태가 된다.
+ // v1.5 · 버튼/Space는 같은 입구를 쓴다. 기본 UI의 남은 4초와 네 점을 유지한다.
+ const timing=[0,.5,1.25,2,3], types=['open','pulse','variation','gather','finish']
+ const cue=['신명 한판!','덩!','기덕!','쿵!','더러러러!']
+ const names={blade:'칼춤',coin:'엽전 난사',spirit:'귀화 연쇄',drum:'풍물굿'}
+ const colors={blade:'#ee5725',coin:'#ffbd23',spirit:'#36dbc7',drum:'#288cd3'}
+ const live=e=>!e.dead&&!e.charm&&e.born<=0&&e.hp>0
+ const close=(e,p,range)=>(e.x-p.x)**2+(e.y-p.y)**2<=range*range
+ const family=(tag,melee)=>tag===3?'drum':tag===2||tag===9?'spirit':melee?'blade':'coin'
+ function arrangement(r){
+  const score={blade:0,coin:0,spirit:0,drum:0}
+  const pref=({0:'coin',1:'blade',2:'spirit',3:'coin',4:'coin',5:'drum',9:'spirit',10:'blade',11:'spirit',22:'blade',26:'drum',31:'drum'})[r.id]
+  const order=[]
+  for(const a of r.arms){
+   const w=D.weapons[a.id],primary=family(w.f,w.melee),weight=1+.25*a.t
+   order.push(primary);score[primary]+=weight
+   for(const tag of w.tags.slice(1)){
+    const alt=family(tag,tag===0||tag===1)
+    if(alt!==primary)score[alt]+=.25*weight
+   }
+  }
+  const high=Math.max(...Object.values(score))
+  return pref&&score[pref]===high?pref:order.find(k=>score[k]===high)||'blade'
+ }
+ function setup(r){
+  const x=init(r)
+  if(x.feverBeatEvt===undefined)x.feverBeatEvt=null
+  if(!Array.isArray(x.feverBeatLog))x.feverBeatLog=[]
+  if(x.fever>0&&!names[x.feverStyle]){
+   // v1.4.8 도중 저장은 이미 친 박을 되풀이하지 않는다.
+   x.feverStyle=arrangement(r);x.feverStartKills=r.kills
+   x.feverRoll=0;x.feverAim=r.p.dir<0?Math.PI:0
+  }
+  return x
+ }
+ wrap('refresh',function(base){
+  const out=base()
+  setup(this.r)
+  return out
+ })
+ function label(g,r,text,size,color,h=90){
+  // 피격 숫자가 가득해도 장단과 합산 숫자는 남긴다. 난수를 소비하지 않는다.
+  if(g.float.length>=24)g.float.shift()
+  g.float.push({x:r.p.x,y:r.p.y-h,text,size,color,pop:true,life:.52,dur:.52})
+ }
+ function sound(g,id){
+  if(typeof window==='undefined'||!window.__talpanFeverOwnSfx)g.emit(id)
+ }
+ function nearest(r,o,range,cap,skip){
+  let target=null,best=range*range
+  for(const e of r.en){
+   if(!live(e)||!close(e,r.p,cap)||skip.has(e.uid))continue
+   const d=(o.x-e.x)**2+(o.y-e.y)**2
+   if(d<best){best=d;target=e}
+  }
+  return target
+ }
+ function strike(g,ev,e,damage,origin,fx='',force=1){
+  if(!live(e))return
+  const hp=e.hp
+  g.hurt(e,damage,origin,fx,force)
+  const used=hp-Math.max(0,e.hp)
+  if(used>0){ev.hits++;ev.damage+=used}
+ }
+ function ring(g,ev,radius,damage,fx,force=1,stun=0){
+  const r=g.r
+  ev.radius=radius
+  for(const e of r.en)if(live(e)&&close(e,r.p,radius)){
+   strike(g,ev,e,damage,r.p,fx,force)
+   if(stun&&live(e)&&e.id<20)e.stun=Math.max(e.stun,stun)
+  }
+ }
+ function detonate(g,r,ev,power){
+  // 타깃과 탄은 중심점 기준 340 안쪽만 선택한다. 지운 탄은 적탄 배열에서도 즉시 제거한다.
+  const p=r.p,shots=r.bad.filter(b=>b.life>0&&close(b,p,340))
+   .sort((a,b)=>dist(a,p)-dist(b,p)).slice(0,8)
+  for(const b of shots)b.life=0
+  if(shots.length)r.bad=r.bad.filter(b=>b.life>0)
+  ev.removed=shots.length
+  ev.cleared=shots.map(({x,y})=>({x,y}))
+  ring(g,ev,340,power,'push',3.25)
+  for(const b of shots){
+   const used=new Set()
+   let prev=b
+   ev.spirits++
+   for(let j=0;j<2;j++){
+    const e=nearest(r,prev,j?205:681,340,used)
+    if(!e)break
+    used.add(e.uid);strike(g,ev,e,power*(j?.20:.40),prev,'',.12)
+    g.effect('chain',prev,0,'#ffdf48',.28,0,e)
+    ev.links++;prev=e
+   }
+   g.effect('smash',b,38,'#ffb629',.27)
+  }
+  g.effect('lotus',p,340,'#ff4928',.42)
+  g.effect('spin',p,165,'#ffb520',.31,r.clock)
+  g.effect('wave',p,243,'#ffd84e',.35)
+  g.freeze(.064,true,true);r.shake=Math.max(r.shake,.23)
+  label(g,r,shots.length?'혼령 ×'+shots.length:names[ev.style],27,'#ffeb86',78)
+  sound(g,'swipe')
+ }
+ const facing=r=>r.mx||r.my?Math.atan2(r.my,r.mx):(r.p.dir<0?Math.PI:0)
+ function variation(g,r,ev,power){
+  const p=r.p,col=colors[ev.style],target=g.near(p,600)
+  const a=target?angle(p,target):facing(r)
+  if(ev.style==='blade'){
+   ring(g,ev,312,power*.96,'fire',1.3)
+   g.effect('spin',p,315,col,.36,a)
+   g.effect('slash',p,230,'#ffb027',.26,a+Math.PI)
+   g.freeze(.032,true)
+  }else if(ev.style==='coin'){
+   ev.radius=565
+   for(let j=0;j<16&&r.shots.length<180;j++){
+    g.shot(p,a+j*tau/16,power*.78,29,'fire',565,'bolt',2)
+    ev.shots++
+   }
+   g.effect('wave',p,154,col,.28)
+  }else if(ev.style==='spirit'){
+   ev.radius=490
+   const used=new Set()
+   for(let k=0;k<2;k++){
+    let prev=p
+    for(let i=0;i<5;i++){
+     const e=nearest(r,prev,i?238:491,490,used)
+     if(!e)break
+     used.add(e.uid);strike(g,ev,e,power*1.08,prev,'fire',.4)
+     g.effect('chain',prev,0,col,.32,0,e);g.effect('smash',e,28,col,.28)
+     prev=e;ev.links++
+    }
+   }
+   g.effect('lotus',p,124,col,.26)
+  }else{
+   ring(g,ev,438,power*.8,'stun',.6,1.08)
+   for(const radius of [178,306,438])g.effect('wave',p,radius,col,.18+radius*.0006)
+  }
+  r.shake=Math.max(.12,r.shake)
+  sound(g,ev.style==='blade'?'swipe':ev.style==='coin'?'fire':ev.style==='drum'?'pop':'chime')
+ }
+ function gather(g,r,x,dt){
+  const p=r.p,range=x.feverStyle==='drum'?482:420
+  const center={x:Math.max(152,Math.min(2448,p.x+142*Math.cos(x.feverAim))),
+    y:Math.max(176,Math.min(1774,p.y+142*Math.sin(x.feverAim)))}
+  const f=1-Math.exp(-dt*6)
+  for(const e of r.en)if(live(e)&&e.id<20&&e.id!==10&&e.dash<=0&&e.tell<=0&&close(e,p,range)){
+   const d=dist(e,center),move=Math.min(f,dt*720/Math.max(d,1))
+   e.x+=(center.x-e.x)*move;e.y+=(center.y-e.y)*move
+   e.kx*=.56;e.ky*=.56;e.stun=Math.max(e.stun,.12)
+  }
+  // 끌어당기는 동안 3회 짧게 울려 큰 박을 예고한다. 추가 체력 판정은 없다.
+  const tick=x.feverRoll||0
+  if(tick<3&&x.fever<=1.40-.13*tick+1e-8){
+   x.feverRoll=tick+1
+   g.effect('slash',center,159-tick*38,colors[x.feverStyle],.18,x.feverAim+tick*2.1)
+   sound(g,'pop')
+  }
+ }
+ function rain(r,n){
+  for(let i=0;i<n;i++){
+   const x=r.p.x+Math.sin(2.40*i+.6)*(90+i*10)
+   const y=r.p.y-172-((i*57)%126)
+   r.drops.push({x:Math.max(112,Math.min(2488,x)),y:Math.max(112,y),value:1,t:r.clock,rain15:.25+i*.04})
+  }
+ }
+ function perform(g,r,x,beat){
+  const p=r.p,drum=x.feverStyle==='drum',col=colors[x.feverStyle]
+  // R4·R5는 적 밀집도가 높아 1회 피해만 조절한다. 타수·사거리·소거와 제어는 같다.
+  const pressure=1-.15*Math.max(0,r.risk-3)
+  const power=(36+4*r.wave)*pressure*Math.max(.90,Math.min(1.35,1+r.s.damage*.002))
+  const before=r.kills,ev={
+   seq:(x.feverBeatEvt?.seq||0)+1,cast:x.feverCount,wave:r.wave,time:r.clock,elapsed:timing[beat],
+   beat,type:types[beat],style:x.feverStyle,label:cue[beat],x:p.x,y:p.y,
+   radius:0,hits:0,damage:0,kills:0,castKills:0,removed:0,cleared:[],spirits:0,links:0,shots:0,coins:0,wards:0
+  }
+  if(beat===0&&r.id===11&&r.sacrifice>=12){
+   ev.wards=Math.max(0,2-r.ward);r.ward+=ev.wards
+  }
+  if(beat===0)detonate(g,r,ev,power)
+  if(beat===1){
+   ring(g,ev,drum?325:245,power*.42,drum?'stun':'',.65)
+   g.effect('wave',p,ev.radius,col,.31)
+   r.shake=Math.max(.08,r.shake);sound(g,'pop')
+  }
+  if(beat===2)variation(g,r,ev,power)
+  if(beat===3){
+   const e=g.near(p,450)
+   x.feverAim=e?angle(p,e):facing(r)
+   x.feverRoll=0
+   ring(g,ev,drum?482:420,power*.50,'slow',.12)
+   g.effect('spin',p,ev.radius,col,.33,x.feverAim)
+   g.effect('lotus',p,125,'#ffc441',.30)
+   g.freeze(.041,true);r.shake=Math.max(.17,r.shake);sound(g,'swipe')
+  }
+  if(beat===4){
+   ring(g,ev,drum?475:390,power*2.25,'push',3.1,drum?.75:0)
+   for(const radius of [136,268,ev.radius])g.effect(radius===268?'spin':'lotus',p,radius,radius===268?col:'#ffb91b',.46,x.feverAim)
+   ev.coins=Math.min(8,4+Math.floor((r.kills-x.feverStartKills)/4))
+   rain(r,ev.coins)
+   g.freeze(.078,true,true);r.shake=Math.max(.28,r.shake);sound(g,'chime')
+   if(ev.damage&&g.b.numbers)label(g,r,Math.round(ev.damage)+'!',46,'#ffdb39',140)
+  }
+  if(beat>0)label(g,r,beat===2?names[ev.style]+'!':cue[beat],beat===4?32:24,beat===3?'#88fff0':'#ffef9e',78)
+  ev.kills=r.kills-before
+  ev.castKills=r.kills-x.feverStartKills
+  ev.damage=Math.round(ev.damage)
+  x.feverBeatEvt=ev
+  x.feverBeatLog.push(ev)
+  if(x.feverBeatLog.length>5)x.feverBeatLog.shift()
+ }
  function triggerSinmyeong(g){
   const r=g?.r,x=r?.plus11
-  if(!r||!x||r.mode!=='fight'||x.fever>0||x.sinmyeong<100)return false
+  if(!x||r.mode!=='fight'||!(r.p.hp>0)||x.fever>0||!(x.sinmyeong>=100))return false
+  setup(r)
   x.fever=4;x.feverCount=(x.feverCount||0)+1;x.jangdan=0
-  // 발동 즉시 주변 적탄 최대 4발 제거 + 충격파로 능동 손맛 보장
-  let left=4
-  for(const b of r.bad)if(b.life>0&&dist(b,r.p)<=210){
-   b.life=0;b.x=-4000;b.y=-4000
-   if(!--left)break
-  }
-  if(g.splash)g.splash(r.p,210,14+r.wave*2,'push','#ffd452','lotus')
-  if(g.note)g.note(r.p,'신명 한판!','#ffe58f',26)
-  if(g.freeze)g.freeze(.022,true)
-  r.shake=Math.max(.12,r.shake||0)
+  x.feverStartKills=r.kills;x.feverStyle=arrangement(r);x.feverRoll=0;x.feverAim=0
+  x.feverBeatLog=[]
+  perform(g,r,x,0)
   return true
  }
- if(typeof window!=='undefined')window.__talpanTriggerSinmyeong=triggerSinmyeong
+ if(typeof window!=='undefined'){
+  window.__talpanTriggerSinmyeong=triggerSinmyeong
+  window.__talpanSinmyeongStyle=r=>r?.arms?(r.plus11?.fever>0?r.plus11.feverStyle:arrangement(r)):null
+ }
  function charge(r,x,n){
   if(r.mode!=='fight'||x.fever>0||x.sinmyeong===100)return
   x.sinmyeong=Math.min(100,x.sinmyeong+n)
  }
- function rhythm(g,r,x){
+ function rhythm(g,r,x,dt){
   if(x.fever<=1e-8){
    x.sinmyeong=0;x.fever=0;x.jangdan=0
    return
   }
-  if(r.mode!=='fight')return
-  const beat=1+Math.floor(4-x.fever+1e-8)
-  if(beat<=x.jangdan)return
-  x.jangdan=beat
-  if(beat<4){
-   g.effect('wave',r.p,56+beat*10,'#ffd058',.18)
-   if(beat===1)r.shake=Math.max(.075,r.shake)
-   return
+  if(x.jangdan===3)gather(g,r,x,dt)
+  while(x.jangdan<4&&4-x.fever+1e-8>=timing[x.jangdan+1]){
+   x.jangdan++;perform(g,r,x,x.jangdan)
   }
-  // 넷째 박에 근처 적을 밀어내고, 가까운 적탄을 최대 네 발 지운다.
-  let left=4
-  for(const b of r.bad)if(b.life>0&&dist(b,r.p)<=195){
-   b.life=0;b.x=-4000;b.y=-4000
-   if(!--left)break
-  }
-  g.splash(r.p,218,16+r.wave*2,'push','#f6b53b','lotus')
-  g.freeze(.024,true)
-  r.shake=Math.max(.13,r.shake)
  }
+
 
  // v1.3 • 양반과 각시의 초반 보정은 실제 무기 피해에 적용한다. 미션의 기준 스탯은 유지한다.
  const fade=(wave,last)=>Math.max(0,Math.min(1,(last+4-wave)/4))
@@ -251,13 +441,13 @@
   for(const e of x.echoes)if(e.t<=r.clock)this.splash(r.p,210,e.dmg,'push','#43cab3')
   x.echoes=x.echoes.filter(e=>e.t>r.clock)
   const projectiles=b[118]?r.shots.filter(q=>!q.return11):null
-  const turrets=b[119]?r.tools.filter(t=>t.wait<=dt*(x.fever>0?1.28:1)&&D.weapons[t.id].mode!=='trap'):null
+  const turrets=b[119]?r.tools.filter(t=>t.wait<=dt*this.tempo()&&D.weapons[t.id].mode!=='trap'):null
   const out=base(dt)
   if(projectiles)for(const q of projectiles)if(q.life<=0&&r.shots.length<170){
    this.shot(q,q.a+Math.PI,q.dmg*.35,25,'',308,'bolt')
    r.shots[r.shots.length-1].return11=true
   }
-  if(turrets)for(const t of turrets)if(t.wait>dt*(x.fever>0?1.28:1)&&(t.shots11=(t.shots11||0)+1)%3===0){
+  if(turrets)for(const t of turrets)if(t.wait>dt*this.tempo()&&(t.shots11=(t.shots11||0)+1)%3===0){
    const target=this.near(t,t.reach)
    if(target)for(const a of [-.22,.22])this.shot(t,angle(t,target)+a,t.base,27,D.weapons[t.id].fx,t.reach+60)
   }
@@ -308,10 +498,11 @@
   if(r.bag[121]&&r.clock<6)for(const d of r.drops)if(!d.chest)d.magnet=true
   const out=base(dt,...args)
   // 히트스톱 중에는 물리, 신명, 장단이 함께 멈춘다.
+  if(r.mode!=='fight')return out
   if(wasActive)r.plus11.fever=Math.max(0,r.plus11.fever-dt)
   if(r.mode==='fight'&&r.clock>0)tick(this,dt,dist(r.p,{x,y}))
-  if(typeof window!=='undefined'&&window.__talpanAutoSinmyeong&&r.plus11.sinmyeong>=100&&r.plus11.fever<=0)triggerSinmyeong(this)
-  if(wasActive||r.plus11.fever>0)rhythm(this,r,r.plus11)
+  if(!wasActive&&typeof window!=='undefined'&&window.__talpanAutoSinmyeong&&r.plus11.sinmyeong>=100&&r.plus11.fever<=0)triggerSinmyeong(this)
+  if(wasActive||r.plus11.fever>0)rhythm(this,r,r.plus11,dt)
   return out
  })
 })(typeof TalRoad==='undefined'?require('./road.js'):TalRoad)
