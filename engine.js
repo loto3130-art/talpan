@@ -115,7 +115,8 @@ class Game{
  price(o,coin=false){
   let r=this.r,base=(o.type==='w'?[16,32,60,104]:[13,24,42,68])[o.t]
   let v=Math.ceil((base+Math.floor(r.wave*1.7+r.wave*r.wave*.115))*pct(-r.s.discount))
-  return r.id===11&&!coin?Math.max(2,Math.ceil(v/7)):v
+  // 상위 위험도에서 무당탈의 최대 체력 지불 단위만 조정한다. 엽전 기준 가격과 판매가는 유지한다.
+  return r.id===11&&!coin?Math.max(2,Math.ceil(v/(7+Math.max(0,r.risk-2)))):v
  }
  rollCost(){let r=this.r;return r.id===14&&!r.roll?0:(4+Math.floor(r.wave*.65)+r.roll*4)*(r.id===23?2:1)}
  roll(free=false){
@@ -290,7 +291,12 @@ class Game{
    if(fx==='tax'&&this.rand()<.09&&r.taxTime<=r.clock){this.earn(1,true);r.taxTime=r.clock+.65}
    if(['fire','curse','slow','stun'].includes(fx)){
     let apply=t=>{t[fx]=fx==='fire'?2.1:fx==='stun'?t.id<20?.48:0:1.85;if(fx==='fire')t.burn=Math.max(t.burn||0,Math.round((3+val*.14)*pct(s.flame)))}
-    apply(e);if(r.id===2)for(let t of r.en)if(t!==e&&!t.dead&&d2(t,e)<160**2)apply(t)
+    apply(e)
+    if(r.id===2){
+     // 직접 맞힌 적의 효과는 그대로. 상위 위험도에서 확산 범위만 단계적으로 좁힌다.
+     const pressure=Math.max(0,r.risk-2),radius=160-22*pressure
+     for(const t of r.en)if(t!==e&&!t.dead&&(!pressure||t.born<=0)&&d2(t,e)<radius*radius)apply(t)
+    }
    }
   }
   if(crit){this.freeze(.018);r.shake=Math.max(r.shake,.055)}
@@ -376,8 +382,16 @@ class Game{
 
  shots(dt){
   let r=this.r,p=r.p
+  // 기본 수호장승 두 기와 덫을 제외하고, 포탑이 밀집할 때만 재장전 시간을 늘린다.
+  let load=1
+  if(r.id===4&&r.risk>=3&&r.tools.length>6){
+   let count=0
+   for(const t of r.tools)if(t.life>0&&W[t.id].mode!=='trap')count++
+   load+=Math.min(6,Math.max(0,count-6))*(r.risk-2)*.055
+  }
+  const firing=dt*(r.plus11?.fever>0?1.28:1)
   for(let t of r.tools){
-   t.life-=dt;t.wait-=dt;if(t.wait>0)continue
+   t.life-=dt;t.wait-=firing/(t.life>100||W[t.id].mode==='trap'?1:load);if(t.wait>0)continue
    let w=W[t.id],trap=w.mode==='trap',target=this.near(t,trap?72:t.reach)
    if(!target)continue
    if(trap){this.splash(t,t.rad,t.base,w.fx,'#ffe088','smash');t.life=0}
@@ -393,7 +407,7 @@ class Game{
    if(q.mode==='toss'&&q.age>q.span){if(!q.back){q.hit=[];q.back=true}q.a=ang(q,p);if(d2(q,p)<22**2)q.life=0}
    q.x+=Math.cos(q.a)*q.speed*dt;q.y+=Math.sin(q.a)*q.speed*dt
    for(let e of r.en){
-    if(e.born>0||e.dead||e.charm||q.hit.includes(e.uid)||d2(q,e)>(e.r+(q.mode==='vortex'?q.size:11))**2)continue
+    if(e.born>0||e.dead||e.charm||d2(q,e)>(e.r+(q.mode==='vortex'?q.size:11))**2||q.hit.includes(e.uid))continue
     q.hit.push(e.uid)
     if(q.mode==='bomb'){this.splash(q,q.size,q.dmg,q.fx,'#ff8328','smash');q.life=0;break}
     this.hurt(e,q.dmg,p,q.fx,.68);if(--q.pass<0){q.life=0;break}
@@ -470,7 +484,7 @@ class Game{
    e.x+=Math.cos(a)*v*dt;e.y+=Math.sin(a)*v*dt;wall(e)
    if(e.charm>0||e.tell>0)continue
    if(dist<e.r+p.r+25&&r.id===10&&e.body<=0){
-    const rage=p.hp<=r.s.hp*.4;e.body=rage?.22:.46
+    const rage=p.hp<=r.s.hp*.4;e.body=(rage ? .22 : .46)/(r.plus11?.fever>0?1.28:1)
     this.hurt(e,(31+r.wave*7.4)*pct(r.s.damage)*pct(r.s.melee)*(rage?2:1),p,'push',.8)
     this.effect('hit',e,48,'#fe633c')
    }
@@ -518,7 +532,7 @@ class Game{
    if(r.id===20&&r.turn<=0&&r.mx*mx+r.my*my<-.1){r.combo=1;r.turn=2;this.note(p,'재주넘기!','#ffdf50')}
    r.mx=mx;r.my=my;r.rest=0;p.move=1;if(Math.abs(mx)>.05)p.dir=mx>0?1:-1
   }else{r.rest+=dt;p.move=0}
-  let speed=247*pct(s.speed)*(r.slow>0?.58:1)*(r.id===10&&p.hp<=s.hp*.4?1.38:1)
+  let speed=247*pct(s.speed)*(r.plus11?.fever>0?1.10:1)*(r.slow>0?.58:1)*(r.id===10&&p.hp<=s.hp*.4?1.38:1)
   p.x+=mx*speed*dt;p.y+=my*speed*dt;wall(p)
   for(let [k,max,size] of [['x',field.w,c.w],['y',field.h,c.h]]){
    let f=Math.min(max,size)/2
@@ -537,7 +551,9 @@ class Game{
    r.next=count/(cfg.rate*R[r.risk].rate*(1.06+Math.min(.55,r.wave*.036)+.32*r.clock/cfg.sec))
    while(count-->0)this.spawn(this.pick(cfg.pool))
   }
-  r.arms.forEach((a,i)=>{a.pulse-=dt;a.wait-=dt;if(a.wait<=0)this.attack(a,i)})
+  // 피버는 전투 시계에만 적용한다. 상점, 미션, 기본 공격 속도 수치에는 섞이지 않는다.
+  const attackTime=dt*(r.plus11?.fever>0?1.28:1)
+  r.arms.forEach((a,i)=>{a.pulse-=dt;a.wait-=attackTime;if(a.wait<=0)this.attack(a,i)})
   this.shots(dt);if(p.hp<=0)return
   this.foes(dt);if(p.hp<=0)return
   for(let d of r.drops){

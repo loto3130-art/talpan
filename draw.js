@@ -353,6 +353,37 @@ class Stage {
     c.fillText(zoneMeta.name,this.w/2,by+bh/2+1);c.restore()
    }
   }
+  // 신명(장단) 게이지 바 + 4박자 점 + 진입 배너
+  if(r.plus11&&r.mode==='fight'){
+   const x=r.plus11,fc=x.feverCount||0
+   if(this._sinRun!==r){this._sinRun=r;this._sinCount=fc;this._sinBanner=0}
+   else if(fc>this._sinCount){this._sinCount=fc;this._sinBanner=1.35}
+   if(this._sinBanner>0)this._sinBanner=Math.max(0,this._sinBanner-dt)
+   const act=(x.fever||0)>0,frac=Math.max(0,Math.min(1,act?x.fever/4:(x.sinmyeong||0)/100))
+   const beat=act?(x.jangdan||0):0
+   c.save()
+   const gw=132,gh=7,gx=this.w/2-gw/2-22,gy=this.h-22
+   c.fillStyle='rgba(36,20,12,0.68)';c.beginPath();c.roundRect?c.roundRect(gx-2,gy-2,gw+4,gh+4,6):c.rect(gx-2,gy-2,gw+4,gh+4);c.fill()
+   c.fillStyle=act?'#ff6e30':'#f5bf42';c.beginPath();c.roundRect?c.roundRect(gx,gy,gw*frac,gh,4):c.rect(gx,gy,gw*frac,gh);c.fill()
+   c.strokeStyle=act?'rgba(255,232,140,0.92)':'rgba(255,228,158,0.45)';c.lineWidth=1;c.strokeRect(gx-1,gy-1,gw+2,gh+2)
+   c.font='800 10px TalSans, sans-serif';c.textAlign='left';c.textBaseline='middle';c.fillStyle=act?'#ffe58f':'rgba(255,246,216,0.88)'
+   c.fillText(act?'신명!':'신명',gx-30,gy+gh/2+.5)
+   for(let bi=1;bi<=4;bi++){
+    const bx=gx+gw+12+bi*11,by=gy+gh/2,on=beat>=bi
+    c.beginPath();c.arc(bx,by,bi===4?4.2:3.2,0,Math.PI*2)
+    c.fillStyle=on?(bi===4?'#ff5a36':'#ffd452'):'rgba(255,240,200,0.22)';c.fill()
+    if(on){c.strokeStyle='#fff6d8';c.lineWidth=1;c.stroke()}
+   }
+   c.restore()
+   if(this._sinBanner>0){
+    const sa=Math.min(1,this._sinBanner*2.6,(1.35-this._sinBanner)*7+.2)
+    c.save();c.globalAlpha=sa;const bw=138,bh=30,bx=this.w/2-bw/2,by=102
+    c.fillStyle='rgba(176,40,26,0.9)';c.beginPath();c.roundRect?c.roundRect(bx,by,bw,bh,15):c.rect(bx,by,bw,bh);c.fill()
+    c.strokeStyle='#ffe285';c.lineWidth=2;c.stroke()
+    c.font='900 14px TalSans, sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#fff9e2'
+    c.fillText('신명 한판!',this.w/2,by+bh/2+1);c.restore()
+   }
+  }
   if(stick){this.disc(stick.x,stick.y,49,49,'#6b42262f','#fff2c9d0',3);this.disc(stick.x+stick.dx*44,stick.y+stick.dy*44,21,21,'#fff6daca','#75452788',2)}
  }
 }
