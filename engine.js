@@ -32,7 +32,8 @@ class Game{
   switch(r.id){
    case 0:s.regen*=.5;break
    case 5:s.crit=0;break
-   case 7:s.damage-=5*r.arms.length;break
+   case 7:s.damage-=3*r.arms.length;break
+   case 11:s.armor+=Math.min(30,Math.floor(r.sacrifice/2));break
    case 12:s.xp+=r.set[8]*15;s.damage+=(r.lv-1)*3;break
    case 15:s.armor+=3*(m.slots-r.arms.length);break
    case 29:s.steal=0;break
@@ -57,6 +58,8 @@ class Game{
   Object.assign(this.cam,{x:p.x,y:p.y})
   if(r.id===8)[r.tipsy,r.drink]=this.pick([['비틀비틀',{speed:-16,haste:42}],['호탕한 웃음',{damage:40,armor:-12}],['술기운',{dodge:25,crit:-15}],['고주망태',{haste:-20,regen:3}]])
   this.refresh()
+  if(r.id===11)r.ward=Math.min(2,Math.floor(r.sacrifice/12))
+  if(r.id===22)r.special=.45
   if(r.id===25)r.special=0
   if(r.id===14)this.heal(Math.floor(r.money/20))
   r.arms.forEach((a,i)=>Object.assign(a,{wait:.3+.15*i,pulse:0,angle:0}))
@@ -176,7 +179,7 @@ class Game{
   const r=this.r,b=this.b
   if(r.mode!=='fight')return
   if(r.en.some(e=>!e.dead&&e.id>=26)){r.over=true;return}
-  if(r.id===9){let n=r.en.filter(e=>!e.dead).length;this.earn(n);this.experience(n)}
+  if(r.id===9){let n=r.en.filter(e=>!e.dead).length;this.earn(n);this.experience(n*2)}
   // 마당 종료 시 바닥에 남은 엽전은 절반만 거둔다. 나머지 절반은 직접 주워야 한다. 보물 상자는 그대로 챙긴다.
   let left=0;for(let d of r.drops)if(!d.taken&&!d.chest)left+=d.value
   left=Math.round(left*.5)
@@ -198,8 +201,8 @@ class Game{
  }
  end(win){this.r.mode=win?'win':'loss';this.check();this.emit('end',win)}
  // 짧은 히트스톱. 연달아 터져 렉처럼 보이지 않게 쿨다운을 둔다.
- freeze(t,kill=false){
-  const r=this.r;if(!r||r.mode!=='fight'||r.over)return
+ freeze(t,kill=false,fever=false){
+  const r=this.r;if(!r||r.mode!=='fight'||(r.over&&!fever))return
   if(r.hitCool>0&&!(kill&&(r.hitstop||0)<t))return
   r.hitstop=Math.max(r.hitstop||0,t);r.hitCool=.18
  }
@@ -256,7 +259,7 @@ class Game{
   else if(r.shake<.03)r.shake=.03
   if(e.id>=20){if(e.id<26)this.count('elites');if(e.id===26)this.count('boss1');if(e.id===27)this.count('boss2');this.check()}
   this.experience(e.id>=20?8:.62)
-  let drops=e.id>=20||this.rand()<(r.id===9?.5:1)*Math.max(.32,1-.047*(r.wave-1))
+  let drops=e.id>=20||this.rand()<(r.id===9?.65:1)*Math.max(.32,1-.047*(r.wave-1))
   if(drops){
    let v=e.id>=20?12:1+ +(this.rand()<Math.min(.5,s.luck*.0016))
    r.drops.push({x:e.x,y:e.y,value:v,t:r.clock})
@@ -273,7 +276,7 @@ class Game{
  hurt(e,raw,source,fx='',strength=1,dot=false){
   if(!e||e.dead||e.born>0)return
   const r=this.r,s=r.s,p=r.p
-  let crit=!dot&&r.id!==5&&(r.id===27&&r.combo>0||this.rand()*100<s.crit)
+  let crit=!dot&&r.id!==5&&(r.id===27&&r.combo>0||this.rand()*100<Math.min(100,s.crit+(r.plus11?.fever>0&&r.plus11.jangdan===3?35:0)))
   let val=raw*(crit?pct(s.power):1)*(e.curse>0?1.32:1)*(r.id===17?(e.id>=20?1.6:.85):1)
   // 우두머리 방어 태세. 연속 타격의 폭딜을 줄여 두 번째 패턴까지 이어지게 한다.
   if(e.id>=26){
@@ -317,6 +320,8 @@ class Game{
    if(r.id===27)r.combo=3
    return
   }
+  // 산군은 이동 중 정예·보스의 몸에 부딪힐 때만 감면한다. 적탄과 장판은 그대로다.
+  if(r.id===22&&p.move&&!bullet&&e?.id>=20)dmg*=.55
   let armor=s.armor+(r.id===24&&r.rest>.12?25:0)-(r.id===28&&r.moon?10:0)
   let v=Math.max(1,Math.round(dmg*(armor>=0?50/(50+armor):1-armor/55)*(r.id===25&&!bullet?1.3:1)))
   r.hits++;p.hp=Math.max(0,p.hp-v);r.inv=.72;r.red=.32;r.shake=.18
@@ -380,6 +385,11 @@ class Game{
   this.emit(w.melee?'swipe':'fire')
  }
 
+ // 피버는 대기시간에만 적용한다. 기본 스탯·도감·미션과 별개다.
+ tempo(){
+  const x=this.r.plus11
+  return x?.fever>0?(x.jangdan===3?1.85:1.28):1
+ }
  shots(dt){
   let r=this.r,p=r.p
   // 기본 수호장승 두 기와 덫을 제외하고, 포탑이 밀집할 때만 재장전 시간을 늘린다.
@@ -389,7 +399,7 @@ class Game{
    for(const t of r.tools)if(t.life>0&&W[t.id].mode!=='trap')count++
    load+=Math.min(6,Math.max(0,count-6))*(r.risk-2)*.055
   }
-  const firing=dt*(r.plus11?.fever>0?1.28:1)
+  const firing=dt*this.tempo()
   for(let t of r.tools){
    t.life-=dt;t.wait-=firing/(t.life>100||W[t.id].mode==='trap'?1:load);if(t.wait>0)continue
    let w=W[t.id],trap=w.mode==='trap',target=this.near(t,trap?72:t.reach)
@@ -415,7 +425,10 @@ class Game{
   }
   r.shots=r.shots.filter(q=>q.life>0)
   for(let b of r.bad){
-   b.life-=dt;b.x+=Math.cos(b.a)*b.v*dt;b.y+=Math.sin(b.a)*b.v*dt
+   // 쿵 직후의 근거리 탄만 잠시 늦춘다. 원래 탄속과 장판 예고 시계는 유지한다.
+   const slowBeat=r.plus11?.jangdan===3&&r.plus11.fever>1.52&&d2(b,p)<=440*440
+   const stride=b.v*dt*(slowBeat?.45:1)
+   b.life-=dt;b.x+=Math.cos(b.a)*stride;b.y+=Math.sin(b.a)*stride
    if(d2(p,b)<(p.r+b.rad)**2){
     b.life=0
     if(r.id===25&&r.special<=0){r.special=2;this.shot(p,b.a+Math.PI,b.dmg*4,32,'fire',620,'bolt',8);this.note(p,'반사!','#9cfcf5')}
@@ -484,11 +497,10 @@ class Game{
    e.x+=Math.cos(a)*v*dt;e.y+=Math.sin(a)*v*dt;wall(e)
    if(e.charm>0||e.tell>0)continue
    if(dist<e.r+p.r+25&&r.id===10&&e.body<=0){
-    const rage=p.hp<=r.s.hp*.4;e.body=(rage ? .22 : .46)/(r.plus11?.fever>0?1.28:1)
+    const rage=p.hp<=r.s.hp*.4;e.body=(rage ? .22 : .46)/this.tempo()
     this.hurt(e,(31+r.wave*7.4)*pct(r.s.damage)*pct(r.s.melee)*(rage?2:1),p,'push',.8)
     this.effect('hit',e,48,'#fe633c')
    }
-   if(dist<e.r+p.r+9&&!e.dead&&r.id===22&&r.special<=0&&p.move){r.special=3;r.inv=.68;this.splash(p,175,(50+r.wave*4)*pct(r.s.melee)*pct(r.s.damage),'stun','#ed7123','lotus')}
    if(!e.dead&&dist<e.r+p.r-4)this.hit(e.dmg,e)
    if(p.hp<=0)break
   }
@@ -539,6 +551,17 @@ class Game{
    c[k]=clamp(c[k]+(p[k]-c[k])*(1-Math.exp(-dt*9.8)),f,max-f)
   }
   this.heal((s.regen+(r.id===15&&r.rest>2?5:0))*dt)
+  // 호랑이는 플레이어 좌표를 옮기지 않고 앞발로 먼저 덮친다. 근접전 진입 시 피해를 막는다.
+  if(r.id===22&&p.move&&r.special<=0){
+   const prey=this.near(p,245)
+   if(prey){
+    const aim=ang(p,prey),mid={x:(p.x+prey.x)/2,y:(p.y+prey.y)/2}
+    r.special=2.4;r.inv=Math.max(r.inv,.85)
+    this.effect('slash',mid,152,'#ef5219',.21,aim)
+    this.splash(mid,203,(64+7*r.wave)*pct(s.melee)*pct(s.damage),'stun','#ffc024','lotus')
+    this.emit('swipe')
+   }
+  }
   if(r.id===13&&r.special<=0){
    let t=this.near(p,520,r.en.filter(e=>e.id>=20).map(e=>e.uid))
    if(t){t.charm=3;r.special=4;this.effect('wave',t,85,'#ed5483')}
@@ -552,11 +575,17 @@ class Game{
    while(count-->0)this.spawn(this.pick(cfg.pool))
   }
   // 피버는 전투 시계에만 적용한다. 상점, 미션, 기본 공격 속도 수치에는 섞이지 않는다.
-  const attackTime=dt*(r.plus11?.fever>0?1.28:1)
-  r.arms.forEach((a,i)=>{a.pulse-=dt;a.wait-=attackTime;if(a.wait<=0)this.attack(a,i)})
+  const attackTime=dt*this.tempo()
+  r.arms.forEach((a,i)=>{a.pulse-=dt;a.wait-=attackTime*(r.id===7&&i>=6?1.25:1);if(a.wait<=0)this.attack(a,i)})
   this.shots(dt);if(p.hp<=0)return
   this.foes(dt);if(p.hp<=0)return
   for(let d of r.drops){
+   // 피니시 엽전은 떨어진 뒤 자동 회수한다. 보상과 수집 효과는 원래 collect()를 한 번만 거친다.
+   if(d.rain15>0){
+    d.rain15-=dt;d.y+=dt*335
+    if(d.rain15>0&&r.left>=1)continue
+    d.magnet=true
+   }
    let dist=Math.sqrt(d2(d,p))
    if(dist<s.magnet||d.magnet||r.left<1){d.magnet=true
     if(dist<Math.max(27,dt*830))this.collect(d)

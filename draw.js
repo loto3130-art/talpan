@@ -328,11 +328,68 @@ class Stage {
    this.disc(b.x,b.y,b.rad,b.rad,b.water?(zoneKey==='night'?'#3ba8ff':'#1669c9'):(zoneKey==='snow'?'#d9142b':'#f0244a'))
    this.disc(b.x-b.rad*.27,b.y-b.rad*.34,b.rad*.38,b.rad*.35,'#fff')
   }
-  // 신명(장단) 한판 피버 활성 시 캐릭터 주변 금빛/주홍 오라
-  if(r.plus11&&r.plus11.fever>0&&r.mode==='fight'){
-   const pf=.5+.5*Math.sin(t*14)
-   c.save();c.strokeStyle=`rgba(255,204,72,${(.45+.35*pf).toFixed(2)})`;c.lineWidth=3+pf*2
-   c.beginPath();c.arc(r.p.x,r.p.y,30+pf*9,0,Math.PI*2);c.stroke();c.restore()
+  // 신명(장단) 한판 피버 활성 시 캐릭터 주변 금빛/주홍 오라 + v1.5 박자 충격파
+  if(r.plus11&&r.mode==='fight'){
+   if(this._sinRun!==r){
+    this._sinRun=r;this._sinSeen=r.plus11.feverBeatEvt?.seq||0
+    this._sinWaves=[];this._sinFlash=0;this._sinFlashCol='255,212,92';this._sinBanner=0;this._sinLabel='신명 한판!';this._sinSub='';this._sinCol='#b0281a'
+   }
+   const sfxOn=!!(g.b&&g.b.sfx!==false)
+   const styleCol={drum:'#2bb585',spirit:'#a855f7',blade:'#e85535',coin:'#f0a500'}
+   const styleNm={drum:'풍물굿',spirit:'귀화 연쇄',blade:'칼춤',coin:'엽전 난사'}
+   const playBeat=(ev)=>{
+    if(!sfxOn||!window.AudioContext&&!window.webkitAudioContext)return
+    try{
+     const ctx=this._sinCtx||(this._sinCtx=(g.audio&&g.audio.context&&g.audio.context())||new (window.AudioContext||window.webkitAudioContext)())
+     if(ctx.state==='suspended')return
+     const now=ctx.currentTime
+     const drum=(at,f0,f1,dur,vol)=>{
+      const o=ctx.createOscillator(),gn=ctx.createGain()
+      o.type='triangle';o.frequency.setValueAtTime(f0,at);o.frequency.exponentialRampToValueAtTime(f1,at+dur)
+      gn.gain.setValueAtTime(0.0001,at);gn.gain.linearRampToValueAtTime(vol,at+0.008);gn.gain.exponentialRampToValueAtTime(0.0001,at+dur)
+      o.connect(gn);gn.connect(ctx.destination);o.start(at);o.stop(at+dur+0.02)
+     }
+     const gong=(at,f0,dur,vol)=>{
+      const o=ctx.createOscillator(),gn=ctx.createGain()
+      o.type='sine';o.frequency.setValueAtTime(f0,at);o.frequency.exponentialRampToValueAtTime(f0*0.97,at+dur)
+      gn.gain.setValueAtTime(0.0001,at);gn.gain.linearRampToValueAtTime(vol,at+0.01);gn.gain.exponentialRampToValueAtTime(0.0001,at+dur)
+      o.connect(gn);gn.connect(ctx.destination);o.start(at);o.stop(at+dur+0.02)
+     }
+     if(ev.beat===0){drum(now,128,44,0.28,0.34);gong(now+0.02,520,0.42,0.13);if(ev.removed>0)gong(now+0.08,780,0.24,0.09)}
+     else if(ev.beat===1){drum(now,115,54,0.19,0.26)}
+     else if(ev.beat===2){drum(now,210,96,0.09,0.22);drum(now+0.095,290,120,0.14,0.24);gong(now+0.08,660,0.2,0.08)}
+     else if(ev.beat===3){drum(now,98,42,0.24,0.32);gong(now+0.01,392,0.28,0.1)}
+     else if(ev.beat===4){drum(now,180,92,0.07,0.2);drum(now+0.07,210,98,0.07,0.22);drum(now+0.14,240,104,0.07,0.24);drum(now+0.21,140,38,0.42,0.42);gong(now+0.21,587,0.65,0.18);gong(now+0.23,880,0.42,0.11)}
+    }catch{}
+   }
+   for(const ev of r.plus11.feverBeatLog||[]){
+    if(ev.seq<=this._sinSeen)continue
+    this._sinSeen=ev.seq
+    const col=styleCol[ev.style]||'#ff941c'
+    const dur=ev.beat===4?0.72:ev.beat===0?0.62:0.46
+    this._sinWaves.push({x:ev.x,y:ev.y,r0:ev.beat===0?38:28,r1:Math.min(520,ev.radius||260),life:dur,max:dur,col,lw:ev.beat===4?12:ev.beat===0?10:6})
+    if(Array.isArray(ev.cleared)){
+     for(const pt of ev.cleared.slice(0,8))this._sinWaves.push({x:pt.x,y:pt.y,r0:6,r1:46,life:0.34,max:0.34,col:'#fff3a8',lw:4})
+    }
+    this._sinFlash=ev.beat===4?0.34:ev.beat===0?0.28:0.14
+    this._sinFlashCol=ev.beat===4?'255,96,52':ev.beat===2?'255,214,102':'255,190,64'
+    this._sinBanner=ev.beat===4?1.35:ev.beat===0?0.95:0.72
+    this._sinLabel=ev.beat===0?'신명 한판!':ev.beat===1?'덩!':ev.beat===2?'기덕! '+(styleNm[ev.style]||''):ev.beat===3?'쿵!':'더러러러!'
+    this._sinSub=ev.beat===0&&ev.removed>0?`적탄 ${ev.removed}발 소거!`:ev.beat===4?(ev.coins>0?`엽전 ${ev.coins}개 비!`:''):''
+    this._sinCol=ev.beat===4?'#c8231a':ev.beat===2?col:'#a82a18'
+    playBeat(ev)
+   }
+   this._sinWaves=(this._sinWaves||[]).filter(w=>{w.life-=dt;return w.life>0})
+   for(const w of this._sinWaves){
+    const pr=1-w.life/w.max,rad=w.r0+(w.r1-w.r0)*Math.sqrt(pr)
+    c.save();c.globalAlpha=Math.max(0,(1-pr)*0.82);c.strokeStyle=w.col;c.lineWidth=Math.max(1.5,w.lw*(1-pr*0.7))
+    c.beginPath();c.arc(w.x,w.y,rad,0,Math.PI*2);c.stroke();c.restore()
+   }
+   if(r.plus11.fever>0){
+    const pf=.5+.5*Math.sin(t*14)
+    c.save();c.strokeStyle=`rgba(255,204,72,${(.45+.35*pf).toFixed(2)})`;c.lineWidth=3+pf*2
+    c.beginPath();c.arc(r.p.x,r.p.y,30+pf*9,0,Math.PI*2);c.stroke();c.restore()
+   }
   }
   let boss=r.en.find(e=>e.id>=26)
   if(boss&&(Math.abs(boss.x-cam.x)>cam.w*.5||Math.abs(boss.y-cam.y)>cam.h*.5)){
@@ -359,11 +416,13 @@ class Stage {
     c.fillText(zoneMeta.name,this.w/2,by+bh/2+1);c.restore()
    }
   }
-  // 신명(장단) 게이지 바 + 4박자 점 + 진입 배너
+  if(this._sinFlash>0&&r.mode==='fight'){
+   this._sinFlash=Math.max(0,this._sinFlash-dt)
+   c.save();c.fillStyle=`rgba(${this._sinFlashCol||'255,212,92'},${(this._sinFlash*0.72).toFixed(3)})`;c.fillRect(0,0,this.w,this.h);c.restore()
+  }
+  // 신명(장단) 게이지 바 + 4박자 점 + v1.5 박자 배너
   if(r.plus11&&r.mode==='fight'){
-   const x=r.plus11,fc=x.feverCount||0
-   if(this._sinRun!==r){this._sinRun=r;this._sinCount=fc;this._sinBanner=0}
-   else if(fc>this._sinCount){this._sinCount=fc;this._sinBanner=1.35}
+   const x=r.plus11
    if(this._sinBanner>0)this._sinBanner=Math.max(0,this._sinBanner-dt)
    const act=(x.fever||0)>0,rdy=!act&&(x.sinmyeong||0)>=100,frac=Math.max(0,Math.min(1,act?x.fever/4:(x.sinmyeong||0)/100))
    const beat=act?(x.jangdan||0):0
@@ -383,12 +442,15 @@ class Stage {
    }
    c.restore()
    if(this._sinBanner>0){
-    const sa=Math.min(1,this._sinBanner*2.6,(1.35-this._sinBanner)*7+.2)
-    c.save();c.globalAlpha=sa;const bw=138,bh=30,bx=this.w/2-bw/2,by=132
-    c.fillStyle='rgba(176,40,26,0.9)';c.beginPath();c.roundRect?c.roundRect(bx,by,bw,bh,15):c.rect(bx,by,bw,bh);c.fill()
+    const sa=Math.min(1,this._sinBanner*2.6)
+    const label=this._sinLabel||'신명 한판!',sub=this._sinSub||''
+    c.save();c.globalAlpha=sa;const bw=Math.max(138,label.length*15+36),bh=sub?42:30,bx=this.w/2-bw/2,by=132
+    c.fillStyle=this._sinCol||'rgba(176,40,26,0.92)';c.beginPath();c.roundRect?c.roundRect(bx,by,bw,bh,15):c.rect(bx,by,bw,bh);c.fill()
     c.strokeStyle='#ffe285';c.lineWidth=2;c.stroke()
-    c.font='900 14px TalSans, sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#fff9e2'
-    c.fillText('신명 한판!',this.w/2,by+bh/2+1);c.restore()
+    c.font='900 15px TalSans, sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#fff9e2'
+    c.fillText(label,this.w/2,by+(sub?15:bh/2+1))
+    if(sub){c.font='800 10.5px TalSans, sans-serif';c.fillStyle='#ffe9a8';c.fillText(sub,this.w/2,by+31)}
+    c.restore()
    }
   }
   if(stick){this.disc(stick.x,stick.y,49,49,'#6b42262f','#fff2c9d0',3);this.disc(stick.x+stick.dx*44,stick.y+stick.dy*44,21,21,'#fff6daca','#75452788',2)}
