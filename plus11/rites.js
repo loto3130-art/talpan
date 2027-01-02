@@ -3,13 +3,27 @@
  const tau=2*Math.PI,dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
  const angle=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x)
  const spirit=(r,txt)=>{const x=init(r);x.call=txt;x.until=r.clock+1.3}
- // v1.4 신명 한판. 처치·회피 사건만 충전하며 보상 정산이나 피버 중에는 쌓이지 않는다.
+ // v1.4.8 신명 한판. 처치·회피 사건만 충전하며 100 도달 시 수동 발동 대기 상태가 된다.
+ function triggerSinmyeong(g){
+  const r=g?.r,x=r?.plus11
+  if(!r||!x||r.mode!=='fight'||x.fever>0||x.sinmyeong<100)return false
+  x.fever=4;x.feverCount=(x.feverCount||0)+1;x.jangdan=0
+  // 발동 즉시 주변 적탄 최대 4발 제거 + 충격파로 능동 손맛 보장
+  let left=4
+  for(const b of r.bad)if(b.life>0&&dist(b,r.p)<=210){
+   b.life=0;b.x=-4000;b.y=-4000
+   if(!--left)break
+  }
+  if(g.splash)g.splash(r.p,210,14+r.wave*2,'push','#ffd452','lotus')
+  if(g.note)g.note(r.p,'신명 한판!','#ffe58f',26)
+  if(g.freeze)g.freeze(.022,true)
+  r.shake=Math.max(.12,r.shake||0)
+  return true
+ }
+ if(typeof window!=='undefined')window.__talpanTriggerSinmyeong=triggerSinmyeong
  function charge(r,x,n){
   if(r.mode!=='fight'||x.fever>0||x.sinmyeong===100)return
   x.sinmyeong=Math.min(100,x.sinmyeong+n)
-  if(x.sinmyeong===100){
-   x.fever=4;x.feverCount++;x.jangdan=0
-  }
  }
  function rhythm(g,r,x){
   if(x.fever<=1e-8){
@@ -296,6 +310,7 @@
   // 히트스톱 중에는 물리, 신명, 장단이 함께 멈춘다.
   if(wasActive)r.plus11.fever=Math.max(0,r.plus11.fever-dt)
   if(r.mode==='fight'&&r.clock>0)tick(this,dt,dist(r.p,{x,y}))
+  if(typeof window!=='undefined'&&window.__talpanAutoSinmyeong&&r.plus11.sinmyeong>=100&&r.plus11.fever<=0)triggerSinmyeong(this)
   if(wasActive||r.plus11.fever>0)rhythm(this,r,r.plus11)
   return out
  })

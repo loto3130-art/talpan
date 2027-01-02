@@ -124,7 +124,7 @@ function TalUI11(api){
   if(req&&!have(b,req)&&line)line.title=progress(req)
   const start=q('[data-go="start"]')
   if(start&&risk>maxRisk(s)){start.disabled=true;start.textContent='위험도 잠김'}
-  if(q('.ver'))q('.ver').textContent='TALPAN   v1.4.7'
+  if(q('.ver'))q('.ver').textContent='TALPAN   v1.4.8'
   refreshQuestHud()
  }
  function movePage(i){
