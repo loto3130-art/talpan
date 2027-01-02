@@ -29,13 +29,16 @@
   return {...best,tier:best.a.t||0}
  }
  function applyArmFx(g,r,ev,e,fx,origin){
-  if(!fx||!live(e))return
+  if(ev.echo16||!fx||!live(e))return
   if(fx==='stun'&&e.id<20)e.stun=Math.max(e.stun,1.1)
   else if(fx==='slow')e.slow=Math.max(e.slow||0,2.2)
   else if(fx==='curse')e.curse=Math.max(e.curse||0,3.2)
   else if(fx==='fire')e.burn=Math.max(e.burn||0,3.2)
   else if(fx==='leech'&&r.p.hp<r.s.hp)r.p.hp=Math.min(r.s.hp,r.p.hp+1)
-  else if(fx==='tax'){ev.coins=(ev.coins||0)+1;r.gold+=1}
+  else if(fx==='tax'){
+   // 신명 명중은 실물 한 닢만 만든다. 지급·획득 보정·수호는 collect → earn에서 한 번.
+   ev.coins++;g.taxDrop(e)
+  }
  }
  function arrangement(r){
   const score={blade:0,coin:0,spirit:0,drum:0}
@@ -88,7 +91,8 @@
  function strike(g,ev,e,damage,origin,fx='',force=1){
   if(!live(e))return
   const hp=e.hp
-  g.hurt(e,damage,origin,fx,force)
+  if(ev.echo16)D.v16.extra(g,e,damage,origin)
+  else g.hurt(e,damage,origin,fx==='tax'?'':fx,force)
   const used=hp-Math.max(0,e.hp)
   if(used>0){ev.hits++;ev.damage+=used}
  }
@@ -101,13 +105,13 @@
    if(ev.armFx)applyArmFx(g,r,ev,e,ev.armFx,r.p)
   }
  }
- function fireAllArms(g,r,ev,power){
+ function fireAllArms(g,r,ev,power,factor=1){
   const p=r.p,arms=r.arms&&r.arms.length?r.arms:[]
-  if(!arms.length){ring(g,ev,275,power*.85,'push',1.6);g.effect('wave',p,275,colors[ev.style],.32);return}
+  if(!arms.length){ring(g,ev,275,power*.85*factor,'push',1.6);g.effect('wave',p,275,colors[ev.style],.32);return}
   for(let i=0;i<arms.length;i++){
    const info=armScore(r,arms[i]),w=info.w,t=g.near(p,Math.max(260,w.range||340))
    const a=t?angle(p,t):(facing(r)+i*tau/arms.length)
-   const dmg=Math.max(power*.45,info.dmg*1.35)
+   const dmg=Math.max(power*.45,info.dmg*1.35)*factor
    const col=colors[info.style]||'#ff941c'
    if(w.melee||w.mode==='ring'){
     const rad=Math.min(340,Math.max(190,(w.range||180)*1.35))
@@ -129,23 +133,34 @@
     const cnt=Math.min(5,Math.max(2,w.n||2))
     for(let j=0;j<cnt&&r.shots.length<190;j++){
      const ang=a+(j-(cnt-1)/2)*.24
-     g.shot(p,ang,dmg*.88,30,info.fx||'fire',Math.max(420,w.range||420),w.mode==='cash'?'cash':'bolt',2)
+     const mark=r.shots.length
+     g.shot(p,ang,dmg*.88,30,info.fx==='tax'?'feverTax':info.fx||'fire',Math.max(420,w.range||420),w.mode==='cash'?'cash':'bolt',2)
+     if(mark===r.shots.length)continue
+     if(ev.echo16)Object.assign(r.shots[mark],{extra16:true,return11:true,fx:''})
+     else if(r.plus16&&w.mode==='cash')Object.assign(r.shots[mark],{arm16:w.id,cast16:ev.cast})
      ev.shots++
     }
    }
   }
   ev.radius=Math.max(ev.radius,265)
  }
+ // 엇박은 별도 신명 발동이 아니다. 게이지·원래 5개 이벤트·진화는 건드리지 않는다.
+ D.offbeat16=(g,power)=>{
+  const ev={echo16:true,radius:0,hits:0,damage:0,shots:0,links:0,style:g.r.plus11.feverStyle}
+  fireAllArms(g,g.r,ev,power,.60)
+ }
  function detonate(g,r,ev,power){
   // 타깃과 탄은 중심점 기준 360 안쪽만 선택한다. 지운 탄은 적탄 배열에서도 즉시 제거한다.
+  const defense=r.plus16&&D.v16.has(r,'S103')
+  if(defense)power*=.8
   const p=r.p,shots=r.bad.filter(b=>b.life>0&&close(b,p,360))
-   .sort((a,b)=>dist(a,p)-dist(b,p)).slice(0,12)
+   .sort((a,b)=>dist(a,p)-dist(b,p)).slice(0,defense?16:12)
   for(const b of shots)b.life=0
   if(shots.length)r.bad=r.bad.filter(b=>b.life>0)
   ev.removed=shots.length
   ev.cleared=shots.map(({x,y})=>({x,y}))
   ring(g,ev,360,power*1.25,'push',3.5)
-  for(const b of shots){
+  for(const b of shots.slice(0,12)){
    const used=new Set()
    let prev=b
    ev.spirits++
@@ -178,7 +193,7 @@
   }else if(ev.style==='coin'){
    ev.radius=620
    for(let j=0;j<24&&r.shots.length<195;j++){
-    g.shot(p,a+j*tau/24,power*1.05,31,fx,620,ev.weaponName==='엽전탄'?'cash':'bolt',3)
+    g.shot(p,a+j*tau/24,power*1.05,31,fx==='tax'?'feverTax':fx,620,ev.weaponName==='엽전탄'?'cash':'bolt',3)
     ev.shots++
    }
    g.effect('wave',p,188,col,.32)
@@ -206,8 +221,9 @@
  }
  function gather(g,r,x,dt){
   const p=r.p,range=x.feverStyle==='drum'?482:420
-  const center={x:Math.max(152,Math.min(2448,p.x+142*Math.cos(x.feverAim))),
-    y:Math.max(176,Math.min(1774,p.y+142*Math.sin(x.feverAim)))}
+  const ahead=r.plus16&&D.v16.has(r,'S102')?220:142
+  const center={x:Math.max(152,Math.min(2448,p.x+ahead*Math.cos(x.feverAim))),
+    y:Math.max(176,Math.min(1774,p.y+ahead*Math.sin(x.feverAim)))}
   const f=1-Math.exp(-dt*6)
   for(const e of r.en)if(live(e)&&e.id<20&&e.id!==10&&e.dash<=0&&e.tell<=0&&close(e,p,range)){
    const d=dist(e,center),move=Math.min(f,dt*720/Math.max(d,1))
@@ -246,11 +262,12 @@
   }
   if(beat===0)detonate(g,r,ev,power)
   if(beat===1){
-   fireAllArms(g,r,ev,power)
+   fireAllArms(g,r,ev,power,r.plus16&&D.v16.has(r,'S101')?.6:1)
+   if(r.plus16)D.v16.surge(g,ev,power)
    g.effect('wave',p,ev.radius,col,.34)
    r.shake=Math.max(.14,r.shake);sound(g,'pop')
   }
-  if(beat===2)variation(g,r,ev,power)
+  if(beat===2){variation(g,r,ev,power);if(r.plus16)D.v16.roar(g)}
   if(beat===3){
    const e=g.near(p,480)
    x.feverAim=e?angle(p,e):facing(r)
@@ -261,10 +278,13 @@
    g.freeze(.046,true);r.shake=Math.max(.20,r.shake);sound(g,'swipe')
   }
   if(beat===4){
-   ring(g,ev,drum?510:455,power*2.85,best.fx||'push',3.6,drum?1.1:.35)
+   const radius=drum?510:455,damage=power*2.85
+   const end=r.plus16?D.v16.finale(g,radius,damage):{radius,damage}
+   ring(g,ev,end.radius,end.damage,best.fx||'push',3.6,drum?1.1:.35)
    for(const radius of [160,305,ev.radius])g.effect(radius===305?'spin':'lotus',p,radius,radius===305?col:'#ffb91b',.50,x.feverAim)
-   ev.coins=(ev.coins||0)+Math.min(10,5+Math.floor((r.kills-x.feverStartKills)/3))
-   rain(r,ev.coins)
+   const rainCount=Math.min(10,5+Math.floor((r.kills-x.feverStartKills)/3))-(r.plus16?D.v16.afterParty(g,ev):0)
+   ev.coins+=rainCount
+   rain(r,rainCount)
    g.freeze(.090,true,true);r.shake=Math.max(.34,r.shake);sound(g,'chime')
    if(ev.damage&&g.b.numbers)label(g,r,Math.round(ev.damage)+'!',52,'#ffdb39',145)
   }
@@ -337,11 +357,13 @@
   if(allowed>0)return base(allowed)
  })
  wrap('collect',function(base,d){
+  if(!d||d.taken)return
   const r=this.r,x=init(r),b=r.bag,manual=r.mode==='fight'&&r.left>0&&!d.taken&&dist(r.p,d)<54
   const before=r.loot,out=base(d)
   if(d.chest){
    if(b[113]&&!x.box&&r.loot>before){x.box=true;r.loot++}
   }else if(manual){
+   if(r.plus16)D.v16.pickup(r)
    x.fresh++;record(this,'i112',x.fresh)
    if(b[105]&&x.fresh%12===0)this.heal(4)
    if(b[112]&&x.fresh%20===0)for(let o of r.drops)if(!o.chest)o.magnet=true
@@ -375,9 +397,9 @@
    if(x.bananas.length>24)x.bananas.shift()
   }
   if(b[101]&&round===35)r.drops.push({x:e.x,y:e.y,chest:true,t:r.clock})
-  if(b[106]&&number%8===0)this.spokes(6,12+r.wave*1.4,25)
+  if(!this.extra16&&b[106]&&number%8===0)this.spokes(6,12+r.wave*1.4,25)
   if(b[111]&&e.id>=20)this.earn(25)
-  if(b[117]&&e.fire>0)for(const t of r.en)if(!t.dead&&dist(t,e)<140){
+  if(!this.extra16&&b[117]&&e.fire>0)for(const t of r.en)if(!t.dead&&dist(t,e)<140){
    t.fire=2;t.burn=Math.max(t.burn||0,e.burn||4)
   }
   return out
@@ -389,7 +411,7 @@
    if(e.tally11>=7){this.note(e,'명부!', '#ffe491',24);raw=Math.max(raw,e.hp*5+1)}
   }
   // foes()가 연소 틱을 실행할 때만 계수한다. 접촉 가시와 연리지 벼락은 제외.
-  const burning=dot&&!this.contact12&&origin===r.p&&e&&!e.dead&&e.tick===.5&&raw===e.burn
+  const burning=dot&&!this.extra16&&!this.contact12&&origin===r.p&&e&&!e.dead&&e.tick===.5&&raw===e.burn
   // 반사탄의 충돌 목록에는 hurt 직전에 대상 UID가 추가된다. 관통해도 한 번씩만 센다.
   const live=e&&!e.dead&&e.born<=0
   let indirect=burning||this.contact12&&origin===r.p&&(dot||r.id===10&&fx==='push')
@@ -448,6 +470,7 @@
   let out
   this.contact12=true
   try{out=base(dmg,e,bullet)}finally{this.contact12=false}
+  if(r.plus16&&free&&r.inv>0&&p.hp>0)D.v16.counter(this)
   if(r.hits>hits&&p.hp>0){
    if(guard)r.inv+=.04*(r.risk-2)
    if(r.id===3)r.inv+=.16*breeze(r)

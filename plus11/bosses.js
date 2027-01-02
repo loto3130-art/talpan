@@ -130,7 +130,7 @@
   const r=this.r,k=tier(r)
   if(!k||r.wave<k.start)return base(id,x,y,born)
   const t=cycle(r)
-  if(k.swap&&id<20&&x==null&&born==null){
+  if(!r.plus16?.bossStage&&k.swap&&id<20&&x==null&&born==null){
    t.serial++
    const order=Math.floor(t.serial*k.swap/100)
    if(order>Math.floor((t.serial-1)*k.swap/100)){
@@ -238,7 +238,7 @@
  wrap('foes',function(base,dt){
   const r=this.r
   const k=tier(r)
-  if(k&&r.wave>=k.start&&r.left>0)flanks(this,r,k,cycle(r))
+  if(!r.plus16?.bossStage&&k&&r.wave>=k.start&&r.left>0)flanks(this,r,k,cycle(r))
   if(r.wave!==10&&r.wave!==20)return base(dt)
   const x=init(r),b=r.en.find(t=>t.id>=26&&!t.dead)
   if(!b){x.zones=[];x.call='';return base(dt)}
