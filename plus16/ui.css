@@ -1,0 +1,62 @@
+/* 탈판 v1.6.0-p1 — 진화·기예·유랑 공연 UI (민화·한지·주홍/청록) */
+
+.t16-start{width:100%;max-width:560px;margin:0 auto 10px;padding:10px 12px;border-radius:14px;border:2px solid #774321;background:linear-gradient(180deg,#fff6dfee,#f3dfb8ee);box-shadow:inset 0 0 0 1px #fffaf0,0 3px 0 #5b3019;display:flex;flex-direction:column;gap:8px;text-align:left}
+.t16-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.t16-label{font-size:11.5px;font-weight:900;color:#6c3718;letter-spacing:-.02em;margin-right:2px}
+.t16-chip{appearance:none;border:2px solid #8a562d;border-radius:999px;background:#fff8e8;color:#502712;font:800 12px/1.1 TalSans,sans-serif;padding:6px 10px;cursor:pointer;box-shadow:0 2px 0 #6a3d1e40;transition:transform .08s,background .12s}
+.t16-chip:active{transform:translateY(1px)}
+.t16-chip.on{border-color:#9e2214;background:linear-gradient(#e04d2d,#b52616);color:#fff9df;box-shadow:0 2px 0 #69140a}
+.t16-chip.jade.on{border-color:#0b6657;background:linear-gradient(#24a48d,#0f6f5e);color:#fffdf0;box-shadow:0 2px 0 #074438}
+.t16-chip small{font-weight:700;opacity:.88;margin-left:3px}
+.t16-hint{font-size:11.5px;color:#6e4220;line-height:1.3;margin:0}
+
+/* 상점 진화 바 */
+.t16-shopbar{width:100%;padding:9px 11px;border-radius:13px;border:2px solid #8d5121;background:linear-gradient(180deg,#fff3d2f2,#f5d89df0);box-shadow:inset 0 0 0 1px #fff9e5,0 3px 0 #6b3b1845;display:flex;flex-direction:column;gap:6px}
+.t16-shophead{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:900;color:#5a2b10}
+.t16-shophead .t16-badge{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:999px;font-size:10.5px;font-weight:900;background:#1c7a69;color:#fffce8}
+.t16-shophead .t16-badge.warn{background:#b82a1a}
+.t16-evos{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.t16-evo{border:2px solid #a06b34;border-radius:10px;background:#fffaf0;padding:7px 8px;display:flex;flex-direction:column;gap:4px}
+.t16-evo.ready{border-color:#b82a1a;background:linear-gradient(#fff6e2,#ffe0b3)}
+.t16-evo.res{border-color:#0e7a66;background:linear-gradient(#f0fcf9,#d4f3ea)}
+.t16-evo b{font-size:12.5px;color:#4a230e;display:flex;align-items:center;justify-content:space-between;gap:4px}
+.t16-evo p{margin:0;font-size:10.8px;line-height:1.3;color:#6c4221}
+.t16-evo .t16-act{display:flex;gap:5px;margin-top:2px}
+.t16-evo button{flex:1;appearance:none;border:0;border-radius:8px;padding:5px 6px;font:800 11px/1.1 TalSans,sans-serif;cursor:pointer;background:#7e4a22;color:#fff8e2}
+.t16-evo button.go{background:linear-gradient(#df4427,#ae2012);color:#fff9df}
+.t16-evo button.ok{background:linear-gradient(#1f9a82,#0d6958);color:#fffdf2}
+.t16-evo button:disabled{opacity:.45;cursor:default}
+
+/* 기예 3택1 화면 */
+.t16-skillbox{width:min(94%,760px);margin:auto;min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:calc(16px + var(--safe,0px)) 0 max(28px,env(safe-area-inset-bottom))}
+.t16-skillsub{font-size:13.5px;font-weight:800;color:#ffeab5;text-shadow:0 2px 3px #3b1c0c;text-align:center;margin:0}
+.t16-cards{width:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.t16-card{appearance:none;text-align:left;border:3px solid #6b3b18;border-radius:15px;background:linear-gradient(180deg,#fff9e8,#f0d8a8);padding:13px 12px;display:flex;flex-direction:column;gap:7px;cursor:pointer;box-shadow:inset 0 0 0 2px #fffdf4,0 4px 0 #4d2810;transition:transform .1s,border-color .12s}
+.t16-card:active{transform:translateY(2px)}
+.t16-card:hover{border-color:#c6341c}
+.t16-card .t16-stage{display:inline-flex;align-self:flex-start;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:900;background:#1c7a69;color:#fffce6}
+.t16-card h3{margin:0;font-size:18px;color:#421f0c}
+.t16-card p{margin:0;font-size:12.5px;line-height:1.4;color:#5c3518;font-weight:700}
+.t16-card .t16-pick{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:6px;border-top:1px dashed #a87b48;font-size:11.5px;font-weight:900;color:#a82716}
+.t16-skillbar{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+.t16-mini{appearance:none;border:2px solid #75431e;border-radius:10px;background:#fff4d8;color:#4c250e;font:800 12px/1.2 TalSans,sans-serif;padding:7px 12px;cursor:pointer;box-shadow:0 2px 0 #532c12}
+.t16-mini.swap{border-color:#1c7a69;background:#e6faf4;color:#0e5547}
+.t16-mini:disabled{opacity:.45;cursor:default}
+
+/* 결과 화면 추천 */
+.t16-next{width:100%;margin-top:6px;padding:10px;border-radius:12px;border:2px dashed #9a6936;background:#fff7e3;display:flex;flex-direction:column;gap:6px;text-align:left}
+.t16-next b{font-size:12px;color:#623115}
+.t16-next-btns{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.t16-next-btns button{appearance:none;border:2px solid #8a5122;border-radius:10px;background:#fffdf6;color:#4b250e;font:800 11.5px/1.25 TalSans,sans-serif;padding:8px 8px;cursor:pointer}
+.t16-next-btns button.primary16{border-color:#a82415;background:linear-gradient(#e04d2d,#b52616);color:#fff9df}
+
+@media (max-width:760px){
+ .t16-start{padding:8px 9px;gap:6px;margin-bottom:6px}
+ .t16-chip{font-size:11px;padding:5px 8px}
+ .t16-evos{grid-template-columns:1fr}
+ .t16-cards{grid-template-columns:1fr;gap:8px}
+ .t16-card{padding:10px 11px;gap:4px}
+ .t16-card h3{font-size:16px}
+ .t16-card p{font-size:11.8px}
+ .t16-next-btns{grid-template-columns:1fr}
+}
