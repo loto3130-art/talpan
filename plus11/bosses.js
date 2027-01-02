@@ -28,22 +28,28 @@
  }
  // 두억시니는 십자 휘두르기, 조준 돌진, 원형 탄막을 차례로 쓴다.
  function maul(g,r,b,x,a,rage,hard){
-  const count=x.step%3
+  const count=x.step%3,early=r.risk<=3,delay=early?1.76:1.6
+  const t=cycle(r)
+  // 십자 예고부터 마지막 타격 직후까지 보조 탄막은 기다린다.
+  t.echo=null
   if(count===1){
    const tilt=(x.step%2?0:Math.PI/4)
    for(const arm of [0,Math.PI/2]){
-    zone(x,r.p,46+hard,1.54-.05*hard,b.dmg*1.13,'bar',tilt+arm)
-    if(rage)zone(x,r.p,39+hard,1.12,b.dmg*1.15,'bar',tilt+arm+Math.PI/4,1.34)
+    zone(x,r.p,46+hard,delay-.04*hard,b.dmg*1.13,'bar',tilt+arm)
+    if(rage)zone(x,r.p,39+hard,early?1.32:1.18,b.dmg*1.15,'bar',tilt+arm+Math.PI/4,delay+.08)
    }
    message(r,x,rage?'두 번 내리치기':'십자 밖으로!')
-   x.pulse=(rage?3.32:2.82)-hard*.16
+   x.pulse=(rage?4.15:3.15)-hard*.14
+   t.lockUntil14=r.clock+delay+(rage?(early?1.40:1.26):0)+.28
   }else if(count===2){
-   b.tell=.89;b.aim=a;x.pulse=2.9-.13*hard
+   b.tell=early?1.12:1.02;b.aim=a;x.pulse=3.05-.12*hard
+   t.lockUntil14=r.clock+b.tell+.56+.38
+   message(r,x,'돌진! 옆으로 피하세요')
   }else{
    const n=10+(rage?3:0)+hard
    g.volley(b,n,TAU/n,a+.3,190+13*hard)
-   if(rage)g.volley(b,5,.31,a,247)
-   x.pulse=2.32-.16*hard
+   t.lockUntil14=r.clock+.62
+   x.pulse=2.64-.14*hard
   }
  }
  // v1.3 • 위험도 선택창이 읽는 기본 계수. R0, R3~5의 기본 값은 그대로 둔다.
@@ -51,7 +57,7 @@
  Object.assign(D.risks[2],{hp:1.52,speed:1.10})
  const tiers=[
   null,
-  {start:1,mix:[],guards:[],wings:0},
+  {start:1,mix:[],guards:[],wings:1},
   {start:3,mix:[3,6,5,9],guards:[9,13,17],wings:1},
   {start:4,mix:[3,6,8,9,13,16],guards:[5,9,13,17],wings:2},
   {start:3,mix:[6,3,8,7,10,13],guards:[5,7,9,11,12,13,15,17,19],wings:3},
@@ -66,25 +72,25 @@
    [1,1,1,1,1,1,1.04,1.09,1.14,1.20],
    [0,0,0,0,0,0,0,0,0,0],
    [1,1,1,1,1,1,1.01,1.03,1.04,1.05],
-   [1,1,1,1,1,1,1.02,1.06,1.10,1.14],
+   [1,1,1,1,1,1,1.02,1.09,1.14,1.13],
    [1,1,1,1,1,1,1.01,1.04,1.07,1.10],
-   [0,0,0,0,0,0,0,.1,.2,.35]
+   [0,0,0,0,0,0,0,.25,.55,.55]
   ],
   [
-   [1,1.02,1.04,1.06,1.08,1.10,1.12,1.22,1.30,1.4],
-   [0,0,0,0,0,0,0,6,8,10],
+   [1,1.02,1.04,1.06,1.08,1.10,1.12,1.32,1.46,1.52],
+   [0,0,0,0,0,0,0,8,11,11],
    [1,1,1.01,1.02,1.03,1.04,1.05,1.07,1.09,1.11],
-   [1,1,1,1,1,1,1.04,1.12,1.21,1.30],
+   [1,1,1,1,1,1,1.04,1.18,1.28,1.28],
    [1,1,1,1,1,1,1.03,1.07,1.11,1.15],
-   [0,0,.1,.2,.25,.3,.4,.65,.80,1]
+   [0,0,.1,.2,.25,.3,.4,.85,1.2,1.2]
   ],
   [
-   [1,1.08,1.12,1.16,1.20,1.24,1.28,1.4,1.55,1.70],
-   [0,7,8,9,10,11,12,14,15,16],
+   [1,1.08,1.12,1.16,1.20,1.24,1.28,1.51,1.69,1.76],
+   [0,7,8,9,10,11,12,16,18,18],
    [1,1.02,1.04,1.06,1.07,1.08,1.09,1.12,1.15,1.18],
-   [1,1,1,1,1,1.01,1.05,1.14,1.26,1.40],
+   [1,1,1,1,1,1.01,1.05,1.22,1.37,1.38],
    [1,1,1,1,1,1,1.04,1.10,1.15,1.20],
-   [0,.4,.5,.65,.8,.9,1,1.25,1.55,1.8]
+   [0,.4,.5,.65,.8,.9,1,1.50,1.85,1.85]
   ],
   [
    [1,1.15,1.22,1.29,1.36,1.43,1.50,1.65,1.85,2],
@@ -146,21 +152,28 @@
   }
   return e
  })
+ // 12·15·18마당은 방패와 사수, 추격과 부채꼴, 회전 탄막과 돌격을 차례로 연습한다.
+ const troupes={
+  12:[21,6,10,3,7],
+  15:[22,3,16,7,12],
+  18:[25,16,7,13,17]
+ }
  // 첫 파견은 명시한 마당에만, 두 번째 파견은 R4~5 후반에만 발생한다.
  // 구버전의 진행 중인 마당은 이미 등장한 적과 파견 기록을 그대로 유지한다.
  function flanks(g,r,k,t){
   if(!k.wings||r.clock<8||r.left<=2||r.en.length>103)return
-  const first=!t.flank&&k.guards.includes(r.wave)
+  const troupe=troupes[r.wave]
+  const first=!t.flank&&(troupe ? r.clock>=D.waves[r.wave-1].sec*.36 : k.guards.includes(r.wave))
   const second=!t.repeat&&r.risk>=4&&r.wave>=11&&r.wave<20&&r.clock>=D.waves[r.wave-1].sec*.64
   if(!first&&!second)return
   let live=0
   for(const e of r.en)if(e.id>=20&&!e.dead&&++live>=2)return
   if(first){
    t.flank=true
-   const elite=20+(r.wave+r.risk)%6
+   const elite=troupe?troupe[0]:20+(r.wave+r.risk)%6
    g.spawn(elite,undefined,undefined,1.18)
-   const guard=r.wave<10?[5,3,6,8]:[8,16,7,13]
-   const count=Math.min(k.wings,r.wave<8?1:r.wave<10?2:k.wings)
+   const guard=troupe?troupe.slice(1):r.wave<10?[5,3,6,8]:[8,16,7,13]
+   const count=Math.min(troupe?4:k.wings,r.wave<8?1:r.wave<10?2:troupe?r.risk:k.wings)
    for(let i=0;i<count;i++)g.spawn(guard[i],undefined,undefined,1.24+i*.14)
   }else{
    t.repeat=true
@@ -198,17 +211,26 @@
  function overdrive(g,r,b,t,angle,rage){
   const last=b.id===27,d=r.risk
   const speed=184+d*13+(last?13:0)
+  if(last){
+   const x=init(r)
+   if(b.tell>0||b.dash>0||x.zones.length||r.clock<t.lockUntil14||x.pulse<=.52){
+    t.echo=null
+    return
+   }
+  }
   if(t.echo&&r.clock>=t.echo.time){
    const cue=t.echo;t.echo=null
+   if(last)t.lockUntil14=r.clock+.45
    if(Math.hypot(r.p.x-b.x,r.p.y-b.y)>142&&r.bad.length<124&&b.dash<=0)g.volley(b,cue.n,.29,cue.a,speed)
   }
+  if(last&&r.clock<t.lockUntil14)return
   if(!t.cross)t.cross=last?3.3:4.2
   if(r.clock<t.cross)return
   t.cross=r.clock+(last?5.05-.46*d-(d>=4 ? .35:0):6.8-.59*d)-(rage ? .35 : 0)
   if(r.bad.length>120||b.tell>0||b.dash>0||Math.hypot(r.p.x-b.x,r.p.y-b.y)<100)return
   const n=(last?8:5)+d+(rage?2:0)
   g.volley(b,n,TAU/n,angle+Math.PI/n,speed*.86)
-  if(d>=(last?2:4)&&(!last||r.bad.length<112)){
+  if(d>=(last?2:4)&&(!last||r.bad.length<112&&init(r).pulse>1.65)){
    t.echo={time:r.clock+1.12-.07*d,a:lead(b,r,angle,speed),n:d===5&&last?5:3}
   }
  }

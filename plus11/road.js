@@ -1,5 +1,5 @@
 'use strict'
-// 탈판 1.2 · 기존 ID와 저장 키를 유지한다. 판정 계열 f와 세트 계열 tags를 구분한다.
+// 탈판 1.4 · 기존 ID와 저장 키를 유지한다. 판정 계열 f와 세트 계열 tags를 구분한다.
 const TalRoad=((D,G)=>{
  const {masks:M,weapons:W,goods:I,enemies:E,families:F}=D
  if(M.length!==30||W.length!==48||I.length!==100)throw Error('탈판 원본 데이터의 버전 또는 중복 설치를 확인하세요.')
@@ -177,9 +177,13 @@ const TalRoad=((D,G)=>{
   return b
  }
  function init(r){
-  return r.plus11??={earned:[],stamp:false,newRisk:0,bananas:[],fruitLuck:0,fresh:0,coins:0,shields:0,
+  const x=r.plus11??={earned:[],stamp:false,newRisk:0,bananas:[],fruitLuck:0,fresh:0,coins:0,shields:0,
    extra:0,clones:[],zones:[],ticks:{},walk:0,beats:0,echoes:[],revive:false,phase:0,call:'',until:0,
    pulse:Math.max(1.6,2.7-(r.clock||0)),step:0,delay:0,box:false}
+  if(x.sinmyeong==null){
+   x.sinmyeong=0;x.fever=0;x.jangdan=0;x.feverCount=0
+  }
+  return x
  }
  function credit(g,win=false){
   const {b,r}=g,s=ensure(b),x=init(r),i=r.id,d=r.risk
@@ -194,9 +198,8 @@ const TalRoad=((D,G)=>{
   }
   grant(g,win)
  }
- // 히든은 장터 또는 마당 정산에서 바로 공개한다. 나머지는 판 종료 때 우선 목표,
- // 이번 탈의 돌파, 먼저 달성한 미션, 다른 탈의 보상 순으로 빈 칸을 채운다.
- function grant(g){
+ // 조건을 달성한 모든 보상은 개수 제한 없이 장터·마당 정산·판 종료에서 즉시 해금한다.
+ function grant(g,settle=false){
   const {b,r}=g,s=ensure(b),x=init(r),q=s.missions12
   const offer=[byKey.m30,byKey.m31]
   if(byKey[q.pin])offer.push(byKey[q.pin])
@@ -211,6 +214,96 @@ const TalRoad=((D,G)=>{
    if(!r.unlocked.includes(z.obj.name))r.unlocked.push(z.obj.name)
   }
  }
+ // 게임 객체를 저장 데이터에 넣지 않는다. 시작/재개 때 실제 판과 장부를 연결한다.
+ const owners14=new WeakMap()
+ const copy14=o=>JSON.parse(JSON.stringify(o))
+ function pinStatus(run,previewOffer){
+  const game=owners14.get(run)
+  if(!game||game.r!==run)return null
+  const book=game.b.road11,q=book?.missions12,key=q?.pin,z=byKey[key]
+  if(!z?.mission||have(game.b,z))return null
+  const m=z.mission,title=m.title,goal=m.goal
+  const answer=(current,bound,status,note)=>({title,current,goal:bound,status,note})
+  if(ready(book,z)){
+   const bound=({w9:-20,i116:35,i111:0,w34:6,i115:20,m16:0,i120:15})[key]??goal
+   return answer(bound,bound,'ok','달성 완료 · 보상 대기 중')
+  }
+  let r=run,prefix='',invalid='',progress=q.progress
+  if(previewOffer!=null){
+   const o=Number.isInteger(previewOffer)?run.offers?.[previewOffer]:previewOffer
+   if(run.mode!=='shop')invalid='장터에서 미리 볼 수 있어요'
+   else if(o?.type==='roll'){
+    if(run.money<game.rollCost()||run.offers.every(a=>a.lock))invalid='지금은 새로고칠 수 없어요'
+    else{
+     prefix='새로고침 후 · '
+     const sim=new G(copy14(game.b),()=>{},()=>.5)
+     sim.r=copy14(run)
+     sim.roll()
+     r=sim.r;progress=sim.b.road11.missions12.progress
+    }
+   }else if(!o||!['w','i'].includes(o.type)||!Number.isInteger(o.id)||!groups[o.type][o.id]||
+      !Number.isInteger(o.t)||o.t<0||o.t>3||o.sold)invalid='구매할 수 없는 상품이에요'
+   else{
+    // 장터 상태만 복사한다. 실제 구매 규칙으로 세트·희생·자동 합성·도깨비탈 환급까지 계산한다.
+    const sim=new G(copy14(game.b),()=>{},()=>0)
+    sim.r=copy14(run)
+    sim.r.offers=[copy14(o)]
+    invalid=sim.canBuy(sim.r.offers[0])
+    if(!invalid&&sim.buy(0)){r=sim.r;progress=sim.b.road11.missions12.progress;prefix='구매 후 · '}
+   }
+  }
+  const x=r.plus11,s=r.s,fighting=r.mode==='fight'
+  const out=(value,bound,status,note)=>answer(value,bound,invalid?'warn':status,invalid||prefix+note)
+  const met=(value,bound,pass,note,late=false)=>out(value,bound,late?'fail':pass?'ok':'warn',late?'목표 마당을 지났어요 · 다음 판 재도전':note)
+  const missed=n=>r.wave>n||r.wave===n&&!fighting
+  const pct=v=>Math.ceil(1000*Math.max(0,v)/s.hp)/10
+  const stats={m8:'luck',m27:'dodge',m25:'armor',m20:'speed',m10:'hp',w27:'crit'}
+  if(stats[key]){
+   const value=s[stats[key]]
+   return met(value,goal,value>=goal,z.label)
+  }
+  switch(key){
+   case 'w9':return met(s.haste,-20,s.haste<=-20,'10마당 종료 시 공속 보너스 −20% 이하 · 피버 제외',missed(10))
+   case 'i116':return met(s.hp,35,s.hp<=35,'12마당 종료 시 최대 체력 35 이하',missed(12))
+   case 'i111':return met(Math.min(s.melee,s.range),0,Math.min(s.melee,s.range)<=0,
+    '완주 시 근접 '+s.melee+'% 또는 원거리 '+s.range+'% 중 하나가 0% 이하',missed(20))
+   case 'w34':{
+    const counts=new Map()
+    for(const a of r.arms)counts.set(a.id,(counts.get(a.id)||0)+1)
+    const n=Math.max(0,...counts.values()),mixed=counts.size>1
+    if(M[r.id].slots<6)return out(n,6,'fail','이 탈은 무기 6칸을 장착할 수 없어요')
+    return met(n,6,n>=6&&!mixed,mixed?'다른 무기가 섞였어요 · 10마당까지 한 종류만':'10마당까지 같은 무기 6칸 이상 · 등급 무관',missed(10))
+   }
+   case 'w42':{
+    const n=x.rerolls12
+    const waves=Math.min(15,Math.max(0,r.wave-(fighting||r.mode==='loss'?1:0)))
+    if(n!==0)return out(waves,15,'fail',n>0?'새로고침 '+n+'회 · 다음 판 재도전':'이전 저장의 새로고침 이력이 없어요')
+    return met(waves,15,true,'새로고침 0회 유지 · 무료도 횟수에 포함',missed(15))
+   }
+   case 'i106':return met(x.indirect12||0,40,(x.indirect12||0)>=40,fighting?'이 마당 간접 처치 · 가시·반사·화상 등':'지난 마당 기록 · 다음 마당에 0부터 시작')
+   case 'm19':return met(r.money,500,r.money>=500,'장터에서 다음 마당 출발 시 500냥 보유')
+   case 'i115':{
+    const rate=pct(r.p.hp)
+    if(fighting&&x.low12===false){
+     const heal=Math.max(.1,1+s.heal/100)*18,room=Math.floor(s.hp*(20-heal+.00000001))/100
+     const hint=room>0?'정산 전 체력 '+room+' 이하로 마치면 다음 마당 도전 가능':'정산 회복이 20% 이상 · 회복량을 낮춰 보세요'
+     return out(rate,20,'fail',hint)
+    }
+    if(!fighting&&rate>20)return out(rate,20,'warn','시작 체력 20% 이하 필요 · 기본 정산 회복 18%')
+    return met(rate,20,rate<=20,'진입부터 종료까지 체력 20% 이하 · 재생과 흡혈 주의')
+   }
+   case 'm16':return out(r.hits,0,fighting&&r.hits?'fail':r.hits?'warn':'ok',r.hits?'다음 마당에 무피격 도전':'무피격 유지')
+   case 'i120':return met(Math.ceil(r.p.hp),15,r.p.hp>0&&r.p.hp<=15,'정산 회복 전 체력 1~15로 생존')
+  }
+  const v={
+   i119:r.set[4],i104:r.set[3],i96:Math.max(...r.set),w22:r.set.filter(n=>n>=2).length,
+   m23:r.merges,m22:r.kills,i113:r.chests,w43:fighting?r.roundGold:(progress.w43||0),i112:x.fresh,m18:Math.floor(x.healed12||0)
+  }
+  const current=v[key]??(progress[key]||0)
+  return met(current,goal,current>=goal,z.label)
+ }
+ if(typeof window!=='undefined')window.__talpanPinStatus=pinStatus
+
  const P=G.prototype
  function wrap(name,fn){
   const base=P[name]
@@ -218,6 +311,7 @@ const TalRoad=((D,G)=>{
   P[name]=function(...args){return fn.call(this,base.bind(this),...args)}
  }
  wrap('refresh',function(base){
+  owners14.set(this.r,this)
   const out=base(),r=this.r
   if(!this.settling12&&r.mode==='fight'&&r.p.hp*5>r.s.hp)init(r).low12=false
   measure(this);return out
@@ -253,6 +347,7 @@ const TalRoad=((D,G)=>{
  })
  wrap('begin',function(base){
   const x=init(this.r)
+  x.guardUntil14=0
   if(this.r.mode==='shop')record(this,'m19',this.r.money)
   if(this.r.wave===1)x.rerolls12=0
   Object.assign(x,{indirect12:0,low12:true,bananas:[],clones:[],zones:[],ticks:{},walk:0,beats:0,echoes:[],step:0,phase:0,call:'',until:0,
@@ -286,6 +381,6 @@ const TalRoad=((D,G)=>{
  })
  E[26].ai='mist11';E[26].info='그림자 세 곳을 벗어나세요. 반피부터 발밑에 잔상이 한 번 더 생깁니다.'
  E[27].ai='maul11';E[27].info='십자 방망이의 틈으로 이동하세요. 반피부터 45도 돌아가며 두 번 내리칩니다.'
- return {D,G,wrap,ensure,init,credit,record,grant,reset,tagName,tasks,byKey,ready,have,routes,diverse,stamps,maxRisk,riskText}
+ return {D,G,wrap,ensure,init,pinStatus,credit,record,grant,reset,tagName,tasks,byKey,ready,have,routes,diverse,stamps,maxRisk,riskText}
 })(typeof TP==='undefined'?require('../data.js'):TP,typeof Talpan==='undefined'?require('../engine.js'):Talpan)
 if(typeof module!=='undefined')module.exports=TalRoad

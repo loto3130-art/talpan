@@ -3,6 +3,39 @@
  const tau=2*Math.PI,dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
  const angle=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x)
  const spirit=(r,txt)=>{const x=init(r);x.call=txt;x.until=r.clock+1.3}
+ // v1.4 신명 한판. 처치·회피 사건만 충전하며 보상 정산이나 피버 중에는 쌓이지 않는다.
+ function charge(r,x,n){
+  if(r.mode!=='fight'||x.fever>0||x.sinmyeong===100)return
+  x.sinmyeong=Math.min(100,x.sinmyeong+n)
+  if(x.sinmyeong===100){
+   x.fever=4;x.feverCount++;x.jangdan=0
+  }
+ }
+ function rhythm(g,r,x){
+  if(x.fever<=1e-8){
+   x.sinmyeong=0;x.fever=0;x.jangdan=0
+   return
+  }
+  if(r.mode!=='fight')return
+  const beat=1+Math.floor(4-x.fever+1e-8)
+  if(beat<=x.jangdan)return
+  x.jangdan=beat
+  if(beat<4){
+   g.effect('wave',r.p,56+beat*10,'#ffd058',.18)
+   if(beat===1)r.shake=Math.max(.075,r.shake)
+   return
+  }
+  // 넷째 박에 근처 적을 밀어내고, 가까운 적탄을 최대 네 발 지운다.
+  let left=4
+  for(const b of r.bad)if(b.life>0&&dist(b,r.p)<=195){
+   b.life=0;b.x=-4000;b.y=-4000
+   if(!--left)break
+  }
+  g.splash(r.p,218,16+r.wave*2,'push','#f6b53b','lotus')
+  g.freeze(.024,true)
+  r.shake=Math.max(.13,r.shake)
+ }
+
  // v1.3 • 양반과 각시의 초반 보정은 실제 무기 피해에 적용한다. 미션의 기준 스탯은 유지한다.
  const fade=(wave,last)=>Math.max(0,Math.min(1,(last+4-wave)/4))
  const opening=r=>r.risk<3?0:(r.risk-2)/3*fade(r.wave,7)
@@ -16,7 +49,8 @@
  // 공격에서 나온 흡혈만 제한한다. 초당 회복, 아이템, 정산 회복은 원래 규칙이다.
  wrap('heal',function(base,n){
   const r=this.r
-  if(!this.drain13||!(n>0)||r.p.hp>=r.s.hp)return base(n)
+  // 의원탈은 만피 상태의 흡혈도 독침으로 변환하므로 R3부터 같은 회복 한도를 적용한다.
+  if(!this.drain13||!(n>0)||r.p.hp>=r.s.hp&&!(r.id===18&&r.risk>=3))return base(n)
   if(r.risk===0||(r.risk===1&&r.id!==1))return base(n)
   const x=init(r),s=r.s
   // 전투 시간으로만 차는 회복량. 백정은 순간 흡혈 여유를 주고 지속 회복률을 낮춘다.
@@ -62,6 +96,7 @@
   const r=this.r,x=init(r),b=r.bag,number=r.kills+1,round=r.roundKills+1
   const out=base(e)
   if(!e.dead)return out
+  charge(r,x,e.id>=26?15:e.id>=20?8:1)
   record(this,'m22',r.kills)
   if(e.id>=20&&e.id<26)record(this,'m17',1,true)
   if(r.id===30&&number%12===0){
@@ -95,6 +130,10 @@
   this.drain13=live&&!dot
   let out
   try{out=base(e,raw,origin,fx,strength,dot)}finally{this.drain13=prev}
+  if(live&&!dot&&this.cleaver14&&r.risk>=3){
+   // 백정탈의 실제 근접 명중 뒤에만 짧은 방어 시간을 준다.
+   init(r).guardUntil14=r.clock+.72
+  }
   if(live&&e.dead&&indirect){
    const x=init(r)
    x.indirect12=(x.indirect12||0)+1
@@ -132,11 +171,14 @@
    dmg*=1-.18*breeze(r)
    if(p.hp<=r.s.hp*.5)dmg*=1-.15*breeze(r)
   }
+  const guard=r.id===1&&r.risk>=3&&r.clock<x.guardUntil14
+  if(guard)dmg*=1-.06*(r.risk-2)
   const hits=r.hits,free=r.inv<=0&&!r.ward&&p.hp>0
   let out
   this.contact12=true
   try{out=base(dmg,e,bullet)}finally{this.contact12=false}
   if(r.hits>hits&&p.hp>0){
+   if(guard)r.inv+=.04*(r.risk-2)
    if(r.id===3)r.inv+=.16*breeze(r)
    if(b[120]){
     this.spikes12=true
@@ -151,6 +193,7 @@
    }
   }else if(free&&r.inv>0&&r.hits===hits){
    if(r.id===3)r.inv+=.20*breeze(r)
+   charge(r,x,5)
    record(this,'i109',1,true)
    if(b[109]){
     this.effect('lotus',p,195,'#ff7882',.34)
@@ -177,7 +220,12 @@
   return ok
  })
  wrap('attack',function(base,a,i){
-  const r=this.r,out=base(a,i)
+  const r=this.r
+  let out
+  if(r.id===1&&D.weapons[a.id].melee){
+   this.cleaver14=true
+   try{out=base(a,i)}finally{this.cleaver14=false}
+  }else out=base(a,i)
   if(r.bag[104]&&D.weapons[a.id].tags.includes(3)&&a.wait>.061&&a.pulse>0){
    let x=init(r)
    if(++x.beats%3===0)x.echoes.push({t:r.clock+.22,dmg:this.damage(D.weapons[a.id],a.t)})
@@ -189,13 +237,13 @@
   for(const e of x.echoes)if(e.t<=r.clock)this.splash(r.p,210,e.dmg,'push','#43cab3')
   x.echoes=x.echoes.filter(e=>e.t>r.clock)
   const projectiles=b[118]?r.shots.filter(q=>!q.return11):null
-  const turrets=b[119]?r.tools.filter(t=>t.wait<=dt&&D.weapons[t.id].mode!=='trap'):null
+  const turrets=b[119]?r.tools.filter(t=>t.wait<=dt*(x.fever>0?1.28:1)&&D.weapons[t.id].mode!=='trap'):null
   const out=base(dt)
   if(projectiles)for(const q of projectiles)if(q.life<=0&&r.shots.length<170){
    this.shot(q,q.a+Math.PI,q.dmg*.35,25,'',308,'bolt')
    r.shots[r.shots.length-1].return11=true
   }
-  if(turrets)for(const t of turrets)if(t.wait>dt&&(t.shots11=(t.shots11||0)+1)%3===0){
+  if(turrets)for(const t of turrets)if(t.wait>dt*(x.fever>0?1.28:1)&&(t.shots11=(t.shots11||0)+1)%3===0){
    const target=this.near(t,t.reach)
    if(target)for(const a of [-.22,.22])this.shot(t,angle(t,target)+a,t.base,27,D.weapons[t.id].fx,t.reach+60)
   }
@@ -242,10 +290,13 @@
  wrap('step',function(base,dt,...args){
   const r=this.r
   if(!r||r.mode!=='fight'||r.hitstop>0)return base(dt,...args)
-  const {x,y}=r.p
+  const {x,y}=r.p,wasActive=r.plus11.fever>0
   if(r.bag[121]&&r.clock<6)for(const d of r.drops)if(!d.chest)d.magnet=true
   const out=base(dt,...args)
+  // 히트스톱 중에는 물리, 신명, 장단이 함께 멈춘다.
+  if(wasActive)r.plus11.fever=Math.max(0,r.plus11.fever-dt)
   if(r.mode==='fight'&&r.clock>0)tick(this,dt,dist(r.p,{x,y}))
+  if(wasActive||r.plus11.fever>0)rhythm(this,r,r.plus11)
   return out
  })
 })(typeof TalRoad==='undefined'?require('./road.js'):TalRoad)
